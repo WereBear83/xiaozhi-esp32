@@ -1,1 +1,26 @@
+name: Build My AMOLED Board
 
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build ESP32-S3-Touch-AMOLED-1.8-v2
+        run: python3 scripts/build.py esp32-s3-touch-amoled-1.8-v2 --zip
+
+      - name: Upload Firmware ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: amoled-otto-firmware
+          path: releases/*.zip
