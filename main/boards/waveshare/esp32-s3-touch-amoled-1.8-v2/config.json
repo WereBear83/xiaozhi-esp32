@@ -7,6 +7,7 @@
             "name": "esp32-s3-touch-amoled-1.8-v2",
             "sdkconfig_append": [
                 "CONFIG_USE_WECHAT_MESSAGE_STYLE=n",
+                "CONFIG_LANGUAGE_DE_DE=y",
                 "CONFIG_USE_AFE_WAKE_WORD=n",
                 "CONFIG_USE_CUSTOM_WAKE_WORD=y",
                 "CONFIG_CUSTOM_WAKE_WORD=\"hey scarlett\"",
