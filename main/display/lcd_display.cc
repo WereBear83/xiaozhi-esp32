@@ -965,18 +965,15 @@ void LcdDisplay::SetupUI() {
     lv_obj_center(emoji_image_);
     lv_obj_add_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
 
-    /* Animated arc mouth below the Otto eyes (4-pixel aligned for CO5300 AMOLED) */
-    mouth_ = lv_arc_create(screen);
-    lv_obj_set_size(mouth_, 108, 72);
-    lv_arc_set_bg_angles(mouth_, 35, 145);
-    lv_arc_set_angles(mouth_, 0, 0);
-    lv_obj_remove_style(mouth_, NULL, LV_PART_KNOB);
-    lv_obj_remove_flag(mouth_, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_arc_color(mouth_, lvgl_theme->text_color(), LV_PART_MAIN);
-    lv_obj_set_style_arc_width(mouth_, 12, LV_PART_MAIN);
-    lv_obj_set_style_arc_rounded(mouth_, true, LV_PART_MAIN);
-    lv_obj_set_style_arc_opa(mouth_, LV_OPA_TRANSP, LV_PART_INDICATOR);
-    lv_obj_align(mouth_, LV_ALIGN_CENTER, 0, 76);
+    /* Animated mouth below the Otto eyes (4-pixel aligned for CO5300 AMOLED) */
+    mouth_ = lv_obj_create(screen);
+    lv_obj_set_size(mouth_, 96, 12);
+    lv_obj_set_style_radius(mouth_, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(mouth_, lvgl_theme->text_color(), 0);
+    lv_obj_set_style_bg_opa(mouth_, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(mouth_, 0, 0);
+    lv_obj_set_scrollbar_mode(mouth_, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_align(mouth_, LV_ALIGN_CENTER, 0, 84);
 
     mouth_timer_ = lv_timer_create([](lv_timer_t* timer) {
         auto* self = static_cast<LcdDisplay*>(lv_timer_get_user_data(timer));
@@ -996,74 +993,27 @@ void LcdDisplay::SetupUI() {
 
         if (self->current_theme_) {
             auto* theme = static_cast<LvglTheme*>(self->current_theme_);
-            lv_obj_set_style_arc_color(self->mouth_, theme->text_color(), LV_PART_MAIN);
+            lv_obj_set_style_bg_color(self->mouth_, theme->text_color(), 0);
         }
 
         bool has_audio = (state == kDeviceStateSpeaking) && !app.GetAudioService().IsPlaybackIdle();
 
         static bool open = false;
-        static int last_start = 35;
-        static int last_end = 145;
-        static int last_width = 12;
-
-        int start_ang = 35;
-        int end_ang = 145;
-        int arc_w = 12;
-
-        const auto& emo = self->current_emotion_;
-        bool is_happy = (emo == "happy" || emo == "laughing" || emo == "loving" || emo == "confident");
-        bool is_surprised = (emo == "surprised" || emo == "shocked" || emo == "amazed");
-        bool is_sad = (emo == "sad" || emo == "crying" || emo == "angry");
-        bool is_thinking = (emo == "thinking" || emo == "confused" || emo == "curious");
+        static int last_h = 12;
+        int target_h = 12;
 
         if (has_audio) {
             open = !open;
-            if (open) {
-                start_ang = 0;
-                end_ang = 360;
-                arc_w = 20;
-            } else if (is_happy) {
-                start_ang = 15;
-                end_ang = 165;
-                arc_w = 14;
-            } else {
-                start_ang = 25;
-                end_ang = 155;
-                arc_w = 12;
-            }
+            target_h = open ? 44 : 16;
         } else {
             open = false;
-            if (is_happy) {
-                start_ang = 15;
-                end_ang = 165;
-                arc_w = 14;
-            } else if (is_surprised) {
-                start_ang = 0;
-                end_ang = 360;
-                arc_w = 14;
-            } else if (is_sad) {
-                start_ang = 205;
-                end_ang = 335;
-                arc_w = 12;
-            } else if (is_thinking) {
-                start_ang = 45;
-                end_ang = 115;
-                arc_w = 12;
-            } else {
-                start_ang = 35;
-                end_ang = 145;
-                arc_w = 12;
-            }
+            target_h = 12;
         }
 
-        if (start_ang != last_start || end_ang != last_end) {
-            last_start = start_ang;
-            last_end = end_ang;
-            lv_arc_set_bg_angles(self->mouth_, start_ang, end_ang);
-        }
-        if (arc_w != last_width) {
-            last_width = arc_w;
-            lv_obj_set_style_arc_width(self->mouth_, arc_w, LV_PART_MAIN);
+        if (target_h != last_h) {
+            last_h = target_h;
+            lv_obj_set_height(self->mouth_, target_h);
+            lv_obj_align(self->mouth_, LV_ALIGN_CENTER, 0, 84);
         }
     }, 150, this);
     
