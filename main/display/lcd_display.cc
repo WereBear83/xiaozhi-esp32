@@ -930,13 +930,13 @@ void LcdDisplay::SetupUI() {
     lv_obj_set_style_bg_color(container_, lvgl_theme->background_color(), 0);
     lv_obj_set_style_border_color(container_, lvgl_theme->border_color(), 0);
 
-    /* Bottom layer: emoji_box_ - centered display */
+    /* Bottom layer: emoji_box_ - shifted slightly up to make room for the mouth */
     emoji_box_ = lv_obj_create(screen);
     lv_obj_set_size(emoji_box_, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_style_bg_opa(emoji_box_, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(emoji_box_, 0, 0);
     lv_obj_set_style_border_width(emoji_box_, 0, 0);
-    lv_obj_align(emoji_box_, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_align(emoji_box_, LV_ALIGN_CENTER, 0, -55);
 
     emoji_label_ = lv_label_create(emoji_box_);
     lv_obj_set_style_text_font(emoji_label_, large_icon_font, 0);
@@ -947,11 +947,35 @@ void LcdDisplay::SetupUI() {
     lv_obj_center(emoji_image_);
     lv_obj_add_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
 
-    /* Middle layer: preview_image_ - centered display */
-    preview_image_ = lv_image_create(screen);
-    lv_obj_set_size(preview_image_, width_ / 2, height_ / 2);
-    lv_obj_align(preview_image_, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_add_flag(preview_image_, LV_OBJ_FLAG_HIDDEN);
+    /* Animated mouth below the Otto eyes */
+    mouth_ = lv_obj_create(screen);
+    lv_obj_set_size(mouth_, 90, 14);
+    lv_obj_set_style_radius(mouth_, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(mouth_, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_opa(mouth_, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(mouth_, 0, 0);
+    lv_obj_set_scrollbar_mode(mouth_, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_align(mouth_, LV_ALIGN_CENTER, 0, 85);
+
+    mouth_timer_ = lv_timer_create([](lv_timer_t* timer) {
+        auto* self = static_cast<LcdDisplay*>(lv_timer_get_user_data(timer));
+        if (!self || !self->mouth_ || !self->status_label_) return;
+        const char* status = lv_label_get_text(self->status_label_);
+        bool is_speaking = (status != nullptr && (strstr(status, "Spricht") != nullptr || strstr(status, "Speaking") != nullptr));
+        static bool open = false;
+        if (is_speaking) {
+            open = !open;
+            if (open) {
+                lv_obj_set_size(self->mouth_, 75, 42);
+            } else {
+                lv_obj_set_size(self->mouth_, 95, 16);
+            }
+        } else {
+            open = false;
+            lv_obj_set_size(self->mouth_, 90, 12);
+        }
+        lv_obj_align(self->mouth_, LV_ALIGN_CENTER, 0, 85);
+    }, 160, this);
 
     /* Layer 1: Top bar - for status icons */
     top_bar_ = lv_obj_create(screen);
