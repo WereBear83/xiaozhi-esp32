@@ -16,8 +16,8 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build ESP32-S3-Touch-AMOLED-1.8-v2
-        run: python3 scripts/build.py esp32-s3-touch-amoled-1.8-v2 --zip
+      - name: Build WAVESHARE/ESP32-S3-Touch-AMOLED-1.8-v2
+        run: python3 scripts/build.py waveshare/esp32-s3-touch-amoled-1.8-v2 --zip
 
       - name: Upload Firmware ZIP
         uses: actions/upload-artifact@v7
