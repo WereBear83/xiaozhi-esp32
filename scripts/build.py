@@ -357,7 +357,13 @@ def _wake_word_sdkconfig_options(
             "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=15",
             "CONFIG_SR_MN_EN_MULTINET7_QUANT=y",
         ])
-        return options
+        return normalized, options, [
+            "CONFIG_USE_CUSTOM_WAKE_WORD",
+            "CONFIG_CUSTOM_WAKE_WORD",
+            "CONFIG_CUSTOM_WAKE_WORD_DISPLAY",
+            "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD",
+            "CONFIG_SR_MN_EN_MULTINET7_QUANT",
+        ]
         
     if normalized == "disabled":
         options.append("CONFIG_WAKE_WORD_DISABLED=y")
