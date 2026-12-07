@@ -988,22 +988,39 @@ void LcdDisplay::SetupUI() {
         int target_w = 96;
         int target_h = 12;
 
+        const auto& emo = self->current_emotion_;
+        bool is_happy = (emo == "happy" || emo == "laughing" || emo == "loving" || emo == "confident");
+        bool is_surprised = (emo == "surprised" || emo == "shocked" || emo == "amazed");
+        bool is_thinking = (emo == "thinking" || emo == "confused" || emo == "curious");
+        bool is_sad = (emo == "sad" || emo == "crying" || emo == "angry");
+
         if (has_audio) {
             open = !open;
-            target_w = 96;
-            target_h = open ? 44 : 16;
+            if (is_happy) {
+                target_w = 124;
+                target_h = open ? 44 : 16;
+            } else if (is_surprised) {
+                target_w = open ? 56 : 44;
+                target_h = open ? 48 : 28;
+            } else if (is_sad || is_thinking) {
+                target_w = 68;
+                target_h = open ? 36 : 14;
+            } else {
+                target_w = 96;
+                target_h = open ? 44 : 16;
+            }
         } else {
             open = false;
-            if (self->current_emotion_ == "happy" || self->current_emotion_ == "laughing") {
-                target_w = 116;
+            if (is_happy) {
+                target_w = 124;
                 target_h = 16;
-            } else if (self->current_emotion_ == "surprised" || self->current_emotion_ == "shocked") {
-                target_w = 44;
-                target_h = 44;
-            } else if (self->current_emotion_ == "thinking" || self->current_emotion_ == "confused") {
+            } else if (is_surprised) {
+                target_w = 48;
+                target_h = 48;
+            } else if (is_thinking) {
                 target_w = 60;
                 target_h = 12;
-            } else if (self->current_emotion_ == "sad" || self->current_emotion_ == "crying") {
+            } else if (is_sad) {
                 target_w = 72;
                 target_h = 12;
             } else {
