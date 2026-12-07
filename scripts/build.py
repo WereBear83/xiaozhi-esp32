@@ -354,6 +354,7 @@ def _wake_word_sdkconfig_options(
             "CONFIG_SPIRAM=y",
             "CONFIG_SPIRAM_MODE_OCT=y",
             "CONFIG_USE_CUSTOM_WAKE_WORD=y",
+            "CONFIG_WAKE_WORD_DETECTION_IN_LISTENING=y",
             'CONFIG_CUSTOM_WAKE_WORD="scarlett"',
             'CONFIG_CUSTOM_WAKE_WORD_DISPLAY="Scarlett"',
             "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=15",
@@ -361,6 +362,7 @@ def _wake_word_sdkconfig_options(
         ])
         return normalized, options, [
             "CONFIG_USE_CUSTOM_WAKE_WORD",
+            "CONFIG_WAKE_WORD_DETECTION_IN_LISTENING",
             "CONFIG_SR_MN_EN_MULTINET7_QUANT",
         ]
         
