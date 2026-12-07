@@ -24,5 +24,5 @@ jobs:
       - name: Upload Firmware ZIP
         uses: actions/upload-artifact@v7
         with:
-          name: amoled-otto-firmware
+          name: ScarlettV2
           path: releases/*.zip
