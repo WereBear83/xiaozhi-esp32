@@ -568,6 +568,23 @@ void LcdDisplay::SetChatMessage(const char* role, const char* content) {
                  role, content);
     }
     DisplayLockGuard lock(this);
+    if (role != nullptr && strcmp(role, "assistant") == 0 && content != nullptr) {
+        std::string txt(content);
+        if (txt.find("haha") != std::string::npos || txt.find("Haha") != std::string::npos ||
+            txt.find("freut") != std::string::npos || txt.find("super") != std::string::npos ||
+            txt.find("schön") != std::string::npos || txt.find("gerne") != std::string::npos ||
+            txt.find('!') != std::string::npos) {
+            current_emotion_ = "happy";
+        } else if (txt.find('?') != std::string::npos || txt.find("Oh") != std::string::npos ||
+                   txt.find("Wow") != std::string::npos || txt.find("echt") != std::string::npos) {
+            current_emotion_ = "surprised";
+        } else if (txt.find("leider") != std::string::npos || txt.find("schade") != std::string::npos ||
+                   txt.find("traurig") != std::string::npos || txt.find("tut mir leid") != std::string::npos) {
+            current_emotion_ = "sad";
+        } else {
+            current_emotion_ = "neutral";
+        }
+    }
     if (content_ == nullptr) {
         if (setup_ui_called_) {
             ESP_LOGW(TAG,
@@ -1224,6 +1241,23 @@ void LcdDisplay::SetChatMessage(const char* role, const char* content) {
                  role, content);
     }
     DisplayLockGuard lock(this);
+    if (role != nullptr && strcmp(role, "assistant") == 0 && content != nullptr) {
+        std::string txt(content);
+        if (txt.find("haha") != std::string::npos || txt.find("Haha") != std::string::npos ||
+            txt.find("freut") != std::string::npos || txt.find("super") != std::string::npos ||
+            txt.find("schön") != std::string::npos || txt.find("gerne") != std::string::npos ||
+            txt.find('!') != std::string::npos) {
+            current_emotion_ = "happy";
+        } else if (txt.find('?') != std::string::npos || txt.find("Oh") != std::string::npos ||
+                   txt.find("Wow") != std::string::npos || txt.find("echt") != std::string::npos) {
+            current_emotion_ = "surprised";
+        } else if (txt.find("leider") != std::string::npos || txt.find("schade") != std::string::npos ||
+                   txt.find("traurig") != std::string::npos || txt.find("tut mir leid") != std::string::npos) {
+            current_emotion_ = "sad";
+        } else {
+            current_emotion_ = "neutral";
+        }
+    }
     if (chat_message_label_ == nullptr) {
         if (setup_ui_called_) {
             ESP_LOGW(TAG,
