@@ -351,6 +351,8 @@ def _wake_word_sdkconfig_options(
     
     if normalized == "scarlett":
         options.extend([
+            "CONFIG_SPIRAM=y",
+            "CONFIG_SPIRAM_MODE_OCT=y",
             "CONFIG_USE_CUSTOM_WAKE_WORD=y",
             'CONFIG_CUSTOM_WAKE_WORD="scarlett"',
             'CONFIG_CUSTOM_WAKE_WORD_DISPLAY="Scarlett"',
