@@ -948,15 +948,15 @@ void LcdDisplay::SetupUI() {
     lv_obj_center(emoji_image_);
     lv_obj_add_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
 
-    /* Animated mouth below the Otto eyes */
+    /* Animated mouth below the Otto eyes (4-pixel aligned for CO5300 AMOLED) */
     mouth_ = lv_obj_create(screen);
-    lv_obj_set_size(mouth_, 90, 12);
+    lv_obj_set_size(mouth_, 96, 12);
     lv_obj_set_style_radius(mouth_, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(mouth_, lvgl_theme->text_color(), 0);
     lv_obj_set_style_bg_opa(mouth_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(mouth_, 0, 0);
     lv_obj_set_scrollbar_mode(mouth_, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_align(mouth_, LV_ALIGN_CENTER, 0, 85);
+    lv_obj_align(mouth_, LV_ALIGN_CENTER, 0, 84);
 
     mouth_timer_ = lv_timer_create([](lv_timer_t* timer) {
         auto* self = static_cast<LcdDisplay*>(lv_timer_get_user_data(timer));
@@ -964,7 +964,6 @@ void LcdDisplay::SetupUI() {
 
         auto state = Application::GetInstance().GetDeviceState();
 
-        // Mund nur im normalen Standby, Zuhören oder Sprechen anzeigen (nicht im WLAN-Setup)
         bool show_mouth = (state == kDeviceStateIdle ||
                            state == kDeviceStateListening ||
                            state == kDeviceStateSpeaking);
@@ -980,19 +979,23 @@ void LcdDisplay::SetupUI() {
         }
 
         static bool open = false;
+        static int last_h = 12;
+        int target_h = 12;
+
         if (state == kDeviceStateSpeaking) {
             open = !open;
-            if (open) {
-                lv_obj_set_size(self->mouth_, 75, 42);
-            } else {
-                lv_obj_set_size(self->mouth_, 95, 16);
-            }
+            target_h = open ? 44 : 16;
         } else {
             open = false;
-            lv_obj_set_size(self->mouth_, 90, 12);
+            target_h = 12;
         }
-        lv_obj_align(self->mouth_, LV_ALIGN_CENTER, 0, 85);
-    }, 160, this);
+
+        if (target_h != last_h) {
+            last_h = target_h;
+            lv_obj_set_height(self->mouth_, target_h);
+            lv_obj_align(self->mouth_, LV_ALIGN_CENTER, 0, 84);
+        }
+    }, 180, this);
 
     /* Layer 1: Top bar - for status icons */
     top_bar_ = lv_obj_create(screen);
