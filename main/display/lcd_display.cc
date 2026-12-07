@@ -947,11 +947,11 @@ void LcdDisplay::SetupUI() {
     lv_obj_center(emoji_image_);
     lv_obj_add_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
 
-    /* Animated mouth below the Otto eyes */
+     /* Animated mouth below the Otto eyes */
     mouth_ = lv_obj_create(screen);
     lv_obj_set_size(mouth_, 90, 14);
     lv_obj_set_style_radius(mouth_, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(mouth_, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_color(mouth_, lvgl_theme->text_color(), 0);
     lv_obj_set_style_bg_opa(mouth_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(mouth_, 0, 0);
     lv_obj_set_scrollbar_mode(mouth_, LV_SCROLLBAR_MODE_OFF);
@@ -960,6 +960,12 @@ void LcdDisplay::SetupUI() {
     mouth_timer_ = lv_timer_create([](lv_timer_t* timer) {
         auto* self = static_cast<LcdDisplay*>(lv_timer_get_user_data(timer));
         if (!self || !self->mouth_ || !self->status_label_) return;
+
+        if (self->current_theme_) {
+            auto* theme = static_cast<LvglTheme*>(self->current_theme_);
+            lv_obj_set_style_bg_color(self->mouth_, theme->text_color(), 0);
+        }
+
         const char* status = lv_label_get_text(self->status_label_);
         bool is_speaking = (status != nullptr && (strstr(status, "Spricht") != nullptr || strstr(status, "Speaking") != nullptr));
         static bool open = false;
