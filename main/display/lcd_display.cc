@@ -983,20 +983,39 @@ void LcdDisplay::SetupUI() {
         bool has_audio = (state == kDeviceStateSpeaking) && !app.GetAudioService().IsPlaybackIdle();
 
         static bool open = false;
+        static int last_w = 96;
         static int last_h = 12;
+        int target_w = 96;
         int target_h = 12;
 
         if (has_audio) {
             open = !open;
+            target_w = 96;
             target_h = open ? 44 : 16;
         } else {
             open = false;
-            target_h = 12;
+            if (self->current_emotion_ == "happy" || self->current_emotion_ == "laughing") {
+                target_w = 116;
+                target_h = 16;
+            } else if (self->current_emotion_ == "surprised" || self->current_emotion_ == "shocked") {
+                target_w = 44;
+                target_h = 44;
+            } else if (self->current_emotion_ == "thinking" || self->current_emotion_ == "confused") {
+                target_w = 60;
+                target_h = 12;
+            } else if (self->current_emotion_ == "sad" || self->current_emotion_ == "crying") {
+                target_w = 72;
+                target_h = 12;
+            } else {
+                target_w = 96;
+                target_h = 12;
+            }
         }
 
-        if (target_h != last_h) {
+        if (target_w != last_w || target_h != last_h) {
+            last_w = target_w;
             last_h = target_h;
-            lv_obj_set_height(self->mouth_, target_h);
+            lv_obj_set_size(self->mouth_, target_w, target_h);
             lv_obj_align(self->mouth_, LV_ALIGN_CENTER, 0, 84);
         }
     }, 150, this);
@@ -1243,6 +1262,9 @@ void LcdDisplay::ClearChatMessages() {
 #endif
 
 bool LcdDisplay::SetEmotion(const char* emotion) {
+    if (emotion != nullptr) {
+        current_emotion_ = emotion;
+    }
     if (!setup_ui_called_) {
         ESP_LOGW(TAG, "SetEmotion('%s') called before SetupUI() - emotion will not be displayed!",
                  emotion);
