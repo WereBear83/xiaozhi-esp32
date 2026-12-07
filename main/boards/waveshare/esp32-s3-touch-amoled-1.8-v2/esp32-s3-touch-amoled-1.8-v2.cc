@@ -360,6 +360,15 @@ private:
             .handle = tp,
         };
         lvgl_port_add_touch(&touch_cfg);
+
+        lvgl_port_lock(0);
+        lv_obj_add_event_cb(lv_screen_active(), [](lv_event_t* e) {
+            if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+                Application::GetInstance().ToggleChatState();
+            }
+        }, LV_EVENT_CLICKED, nullptr);
+        lvgl_port_unlock();
+
         ESP_LOGI(TAG, "Touch panel initialized successfully");
     }
 
