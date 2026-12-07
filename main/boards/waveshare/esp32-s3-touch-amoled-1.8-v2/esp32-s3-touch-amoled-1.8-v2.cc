@@ -359,10 +359,10 @@ private:
             .disp = lv_display_get_default(),
             .handle = tp,
         };
-        lvgl_port_add_touch(&touch_cfg);
+        lv_indev_t* touch_indev = lvgl_port_add_touch(&touch_cfg);
 
         lvgl_port_lock(0);
-        lv_obj_add_event_cb(lv_screen_active(), [](lv_event_t* e) {
+        lv_indev_add_event_cb(touch_indev, [](lv_event_t* e) {
             if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
                 Application::GetInstance().ToggleChatState();
             }
