@@ -31,6 +31,7 @@ protected:
     lv_obj_t* emoji_box_ = nullptr;
     lv_obj_t* mouth_ = nullptr;
     lv_timer_t* mouth_timer_ = nullptr;
+    std::string current_emotion_ = "neutral";
     lv_obj_t* chat_message_label_ = nullptr;
     esp_timer_handle_t preview_timer_ = nullptr;
     std::unique_ptr<LvglImage> preview_image_cached_ = nullptr;
