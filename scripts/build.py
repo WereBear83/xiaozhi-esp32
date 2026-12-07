@@ -348,7 +348,17 @@ def _wake_word_sdkconfig_options(
         "CONFIG_USE_AFE_WAKE_WORD=n",
         "CONFIG_USE_CUSTOM_WAKE_WORD=n",
     ]
-
+    
+    if normalized == "scarlett":
+        options.extend([
+            "CONFIG_USE_CUSTOM_WAKE_WORD=y",
+            'CONFIG_CUSTOM_WAKE_WORD="scarlett"',
+            'CONFIG_CUSTOM_WAKE_WORD_DISPLAY="Scarlett"',
+            "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=15",
+            "CONFIG_SR_MN_EN_MULTINET7_QUANT=y",
+        ])
+        return options
+        
     if normalized == "disabled":
         options.append("CONFIG_WAKE_WORD_DISABLED=y")
         return normalized, options, ["CONFIG_WAKE_WORD_DISABLED"]
