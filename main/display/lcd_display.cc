@@ -3,6 +3,7 @@
 #include "gif/lvgl_gif.h"
 #include "lvgl_theme.h"
 #include "settings.h"
+#include "application.h"
 
 #include <esp_err.h>
 #include <esp_heap_caps.h>
@@ -947,9 +948,9 @@ void LcdDisplay::SetupUI() {
     lv_obj_center(emoji_image_);
     lv_obj_add_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
 
-     /* Animated mouth below the Otto eyes */
+    /* Animated mouth below the Otto eyes */
     mouth_ = lv_obj_create(screen);
-    lv_obj_set_size(mouth_, 90, 14);
+    lv_obj_set_size(mouth_, 90, 12);
     lv_obj_set_style_radius(mouth_, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(mouth_, lvgl_theme->text_color(), 0);
     lv_obj_set_style_bg_opa(mouth_, LV_OPA_COVER, 0);
@@ -959,17 +960,27 @@ void LcdDisplay::SetupUI() {
 
     mouth_timer_ = lv_timer_create([](lv_timer_t* timer) {
         auto* self = static_cast<LcdDisplay*>(lv_timer_get_user_data(timer));
-        if (!self || !self->mouth_ || !self->status_label_) return;
+        if (!self || !self->mouth_) return;
+
+        auto state = Application::GetInstance().GetDeviceState();
+
+        // Mund nur im normalen Standby, Zuhören oder Sprechen anzeigen (nicht im WLAN-Setup)
+        bool show_mouth = (state == kDeviceStateIdle ||
+                           state == kDeviceStateListening ||
+                           state == kDeviceStateSpeaking);
+        if (!show_mouth) {
+            lv_obj_add_flag(self->mouth_, LV_OBJ_FLAG_HIDDEN);
+            return;
+        }
+        lv_obj_remove_flag(self->mouth_, LV_OBJ_FLAG_HIDDEN);
 
         if (self->current_theme_) {
             auto* theme = static_cast<LvglTheme*>(self->current_theme_);
             lv_obj_set_style_bg_color(self->mouth_, theme->text_color(), 0);
         }
 
-        const char* status = lv_label_get_text(self->status_label_);
-        bool is_speaking = (status != nullptr && (strstr(status, "Spricht") != nullptr || strstr(status, "Speaking") != nullptr));
         static bool open = false;
-        if (is_speaking) {
+        if (state == kDeviceStateSpeaking) {
             open = !open;
             if (open) {
                 lv_obj_set_size(self->mouth_, 75, 42);
