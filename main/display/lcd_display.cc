@@ -980,12 +980,18 @@ void LcdDisplay::SetupUI() {
 
         static bool open = false;
         static int last_h = 12;
+        static int speak_ticks = 0;
         int target_h = 12;
 
         if (state == kDeviceStateSpeaking) {
-            open = !open;
-            target_h = open ? 44 : 16;
+            speak_ticks++;
+            // Erst nach 2 Takten (ca. 360-400 ms Pufferzeit) den Mund bewegen
+            if (speak_ticks > 2) {
+                open = !open;
+                target_h = open ? 44 : 16;
+            }
         } else {
+            speak_ticks = 0;
             open = false;
             target_h = 12;
         }
@@ -996,7 +1002,7 @@ void LcdDisplay::SetupUI() {
             lv_obj_align(self->mouth_, LV_ALIGN_CENTER, 0, 84);
         }
     }, 180, this);
-
+    
     /* Layer 1: Top bar - for status icons */
     top_bar_ = lv_obj_create(screen);
     lv_obj_set_size(top_bar_, LV_HOR_RES, LV_SIZE_CONTENT);
