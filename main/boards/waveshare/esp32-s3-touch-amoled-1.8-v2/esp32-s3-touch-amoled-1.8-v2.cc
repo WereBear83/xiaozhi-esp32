@@ -336,6 +336,8 @@ private:
     esp_timer_handle_t alarm_handle_ = nullptr;
     esp_timer_handle_t ring_timer_ = nullptr;
     bool alarm_ringing_ = false;
+    int saved_volume_ = -1;
+    bool volume_overridden_ = false;
     std::string timer_label_;
     std::string alarm_label_;
 
@@ -405,6 +407,9 @@ private:
 
         bool was_enabled = codec->output_enabled();
         codec->EnableOutput(true);
+        if (codec->output_volume() != 95) {
+            codec->SetOutputVolume(95);
+        }
         if (!was_enabled) {
             vTaskDelay(pdMS_TO_TICKS(50));
         }
@@ -420,7 +425,7 @@ private:
                 float w = sinf(2.0f * 3.1415926f * freq_hz * t)
                         + 0.45f * sinf(2.0f * 3.1415926f * (freq_hz * 2.0f) * t)
                         + 0.30f * sinf(2.0f * 3.1415926f * (freq_hz * 3.0f) * t);
-                w = tanhf(1.6f * w);  // dichter, aber ohne hartes Knacken
+                w = tanhf(1.6f * w);
                 int16_t s = static_cast<int16_t>(29000.0f * env * w);
                 for (int c = 0; c < ch; ++c) {
                     pcm[i * ch + c] = s;
@@ -436,6 +441,13 @@ private:
 
     void TriggerAlert(const std::string& label) {
         alarm_ringing_ = true;
+        if (auto* codec = GetAudioCodec()) {
+            if (!volume_overridden_) {
+                saved_volume_ = codec->output_volume();
+                volume_overridden_ = true;
+            }
+            codec->SetOutputVolume(95);
+        }
         if (auto* disp = GetDisplay()) {
             disp->ShowNotification(label.c_str(), 15000);
         }
@@ -447,6 +459,13 @@ private:
     void StopRinging() {
         alarm_ringing_ = false;
         if (ring_timer_) esp_timer_stop(ring_timer_);
+        if (volume_overridden_) {
+            if (auto* codec = GetAudioCodec(); codec && saved_volume_ >= 0) {
+                codec->SetOutputVolume(saved_volume_);
+            }
+            volume_overridden_ = false;
+            saved_volume_ = -1;
+        }
     }
 
     void CancelAlarm(const std::string& kind = "all") {
@@ -593,6 +612,12 @@ public:
         InitializeTouch();
         InitializeButtons();
         InitializeTools();
+        {
+            Settings audio_settings("audio", true);
+            if (audio_settings.GetInt("output_volume", -1) < 0) {
+                audio_settings.SetInt("output_volume", 80);
+            }
+        }
         InitializeAlarmTools();
     }
 
