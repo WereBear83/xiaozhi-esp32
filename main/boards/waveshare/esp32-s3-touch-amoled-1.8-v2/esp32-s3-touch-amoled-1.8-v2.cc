@@ -33,6 +33,10 @@
 #include <esp_lvgl_port.h>
 #include <lvgl.h>
 
+#if __has_include("scarlett_wifi_secrets.h")
+#include "scarlett_wifi_secrets.h"
+#endif
+
 #define TAG "WaveshareEsp32s3TouchAMOLED1inch8"
 
 class Pmic : public Axp2101 {
@@ -629,6 +633,15 @@ public:
                 audio_settings.SetInt("output_volume", 80);
             }
         }
+        #if defined(SCARLETT_WIFI_SSID) && defined(SCARLETT_WIFI_PASSWORD)
+        {
+            Settings wifi_settings("wifi", true);
+            if (wifi_settings.GetString("ssid", "").empty()) {
+                wifi_settings.SetString("ssid", SCARLETT_WIFI_SSID);
+                wifi_settings.SetString("password", SCARLETT_WIFI_PASSWORD);
+            }
+        }
+        #endif
         InitializeAlarmTools();
     }
 
