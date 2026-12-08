@@ -416,17 +416,22 @@ private:
 
         const int sr = codec->output_sample_rate();
         const int ch = codec->output_channels();
-        auto play_tone = [&](float freq_hz, int ms) {
+        auto play_casio = [&](int ms) {
             const int frames = (sr * ms) / 1000;
+            const int fade = sr / 400;  // ~2,5 ms gegen Knacken
             std::vector<int16_t> pcm(frames * ch);
             for (int i = 0; i < frames; ++i) {
-                float env = (i < 200) ? (i / 200.0f) : ((frames - i < 200) ? ((frames - i) / 200.0f) : 1.0f);
+                float env = 1.0f;
+                if (i < fade) env = static_cast<float>(i) / fade;
+                else if (frames - i < fade) env = static_cast<float>(frames - i) / fade;
+
                 float t = static_cast<float>(i) / sr;
-                float w = sinf(2.0f * 3.1415926f * freq_hz * t)
-                        + 0.45f * sinf(2.0f * 3.1415926f * (freq_hz * 2.0f) * t)
-                        + 0.30f * sinf(2.0f * 3.1415926f * (freq_hz * 3.0f) * t);
-                w = tanhf(1.6f * w);
-                int16_t s = static_cast<int16_t>(29000.0f * env * w);
+                float f = 4000.0f;
+                float w = sinf(2.0f * 3.1415926f * f * t)
+                        + 0.33f * sinf(2.0f * 3.1415926f * (f * 3.0f) * t)
+                        + 0.20f * sinf(2.0f * 3.1415926f * (f * 5.0f) * t);
+                w = tanhf(2.2f * w);
+                int16_t s = static_cast<int16_t>(26000.0f * env * w);
                 for (int c = 0; c < ch; ++c) {
                     pcm[i * ch + c] = s;
                 }
@@ -434,9 +439,12 @@ private:
             codec->OutputData(pcm);
         };
 
-        play_tone(1500.0f, 220);
-        vTaskDelay(pdMS_TO_TICKS(60));
-        play_tone(2000.0f, 260);
+        for (int k = 0; k < 4; ++k) {
+            play_casio(k == 3 ? 80 : 65);
+            if (k < 3) {
+                vTaskDelay(pdMS_TO_TICKS(65));
+            }
+        }
     }
 
     void TriggerAlert(const std::string& label) {
@@ -453,12 +461,15 @@ private:
         }
         PlayAlertBeep();
         esp_timer_stop(ring_timer_);
-        esp_timer_start_periodic(ring_timer_, 3000000ULL);
+        esp_timer_start_periodic(ring_timer_, 1000000ULL);
     }
 
     void StopRinging() {
         alarm_ringing_ = false;
         if (ring_timer_) esp_timer_stop(ring_timer_);
+        if (auto* disp = GetDisplay()) {
+            disp->ShowNotification("", 1);
+        }
         if (volume_overridden_) {
             if (auto* codec = GetAudioCodec(); codec && saved_volume_ >= 0) {
                 codec->SetOutputVolume(saved_volume_);
@@ -468,9 +479,15 @@ private:
         }
     }
 
-    void CancelAlarm(const std::string& kind = "all") {
-        if (kind == "ringing") {
+    void CancelAlarm(std::string kind = "all") {
+        if (kind == "wecker") kind = "alarm";
+        if (kind == "countdown") kind = "timer";
+        if (kind == "beides") kind = "all";
+
+        if (alarm_ringing_) {
             StopRinging();
+        }
+        if (kind == "ringing") {
             return;
         }
         if (kind == "timer" || kind == "all") {
@@ -478,9 +495,6 @@ private:
         }
         if (kind == "alarm" || kind == "all") {
             if (alarm_handle_) esp_timer_stop(alarm_handle_);
-        }
-        if (kind == "all") {
-            StopRinging();
         }
     }
 
