@@ -209,7 +209,7 @@ private:
     }
 
     void InitializePowerSaveTimer() {
-        power_save_timer_ = new PowerSaveTimer(-1, 60, -1);
+        power_save_timer_ = new PowerSaveTimer(-1, 30, -1);
         power_save_timer_->OnEnterSleepMode([this]() {
             GetDisplay()->SetPowerSaveMode(true);
             GetBacklight()->SetBrightness(20);
@@ -627,13 +627,6 @@ public:
             Settings audio_settings("audio", true);
             if (audio_settings.GetInt("output_volume", -1) < 0) {
                 audio_settings.SetInt("output_volume", 80);
-            }
-        }
-        {
-            Settings wifi_settings("wifi", true);
-            if (wifi_settings.GetString("ssid", "").empty()) {
-                wifi_settings.SetString("ssid", "Balk-Ana-Ken");
-                wifi_settings.SetString("password", "REDACTED");
             }
         }
         InitializeAlarmTools();
