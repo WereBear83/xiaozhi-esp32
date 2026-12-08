@@ -330,23 +330,37 @@ private:
         backlight_->RestoreBrightness();
     }
 
-    esp_timer_handle_t alarm_timer_ = nullptr;
+    esp_timer_handle_t timer_handle_ = nullptr;
+    esp_timer_handle_t alarm_handle_ = nullptr;
     esp_timer_handle_t ring_timer_ = nullptr;
     bool alarm_ringing_ = false;
+    std::string timer_label_;
     std::string alarm_label_;
 
     void EnsureAlarmTimers() {
-        if (!alarm_timer_) {
+        if (!timer_handle_) {
             esp_timer_create_args_t args = {};
             args.callback = [](void* arg) {
                 auto* self = static_cast<decltype(this)>(arg);
                 Application::GetInstance().Schedule([self]() {
-                    self->TriggerAlarm();
+                    self->TriggerAlert(self->timer_label_);
+                });
+            };
+            args.arg = this;
+            args.name = "scarlett_timer";
+            ESP_ERROR_CHECK(esp_timer_create(&args, &timer_handle_));
+        }
+        if (!alarm_handle_) {
+            esp_timer_create_args_t args = {};
+            args.callback = [](void* arg) {
+                auto* self = static_cast<decltype(this)>(arg);
+                Application::GetInstance().Schedule([self]() {
+                    self->TriggerAlert(self->alarm_label_);
                 });
             };
             args.arg = this;
             args.name = "scarlett_alarm";
-            ESP_ERROR_CHECK(esp_timer_create(&args, &alarm_timer_));
+            ESP_ERROR_CHECK(esp_timer_create(&args, &alarm_handle_));
         }
         if (!ring_timer_) {
             esp_timer_create_args_t args = {};
@@ -366,26 +380,49 @@ private:
         }
     }
 
-    void StartAlarmInSeconds(int seconds, const std::string& label) {
+    void StartSlotInSeconds(const std::string& kind, int seconds, const std::string& label) {
         EnsureAlarmTimers();
-        CancelAlarm();
-        alarm_label_ = label.empty() ? "Erinnerung" : label;
-        ESP_ERROR_CHECK(esp_timer_start_once(alarm_timer_, static_cast<uint64_t>(seconds) * 1000000ULL));
+        uint64_t us = static_cast<uint64_t>(seconds) * 1000000ULL;
+        if (kind == "alarm") {
+            esp_timer_stop(alarm_handle_);
+            alarm_label_ = label.empty() ? "Wecker" : label;
+            ESP_ERROR_CHECK(esp_timer_start_once(alarm_handle_, us));
+        } else {
+            esp_timer_stop(timer_handle_);
+            timer_label_ = label.empty() ? "Timer" : label;
+            ESP_ERROR_CHECK(esp_timer_start_once(timer_handle_, us));
+        }
     }
 
-    void TriggerAlarm() {
+    void TriggerAlert(const std::string& label) {
         alarm_ringing_ = true;
         if (auto* disp = GetDisplay()) {
-            disp->ShowNotification(alarm_label_.c_str(), 15000);
+            disp->ShowNotification(label.c_str(), 15000);
         }
         Application::GetInstance().GetAudioService().PlaySound(Lang::Sounds::OGG_EXCLAMATION);
+        esp_timer_stop(ring_timer_);
         esp_timer_start_periodic(ring_timer_, 3000000ULL);
     }
 
-    void CancelAlarm() {
+    void StopRinging() {
         alarm_ringing_ = false;
-        if (alarm_timer_) esp_timer_stop(alarm_timer_);
         if (ring_timer_) esp_timer_stop(ring_timer_);
+    }
+
+    void CancelAlarm(const std::string& kind = "all") {
+        if (kind == "ringing") {
+            StopRinging();
+            return;
+        }
+        if (kind == "timer" || kind == "all") {
+            if (timer_handle_) esp_timer_stop(timer_handle_);
+        }
+        if (kind == "alarm" || kind == "all") {
+            if (alarm_handle_) esp_timer_stop(alarm_handle_);
+        }
+        if (kind == "all") {
+            StopRinging();
+        }
     }
 
     void InitializeAlarmTools() {
@@ -411,13 +448,15 @@ private:
         );
         mcp.AddTool(
             "self.reminder.set",
-            "Setzt Timer oder Wecker in Sekunden ab jetzt. Fuer Uhrzeiten zuerst self.time.now aufrufen.",
+            "Setzt einen Timer (kind='timer') oder Wecker (kind='alarm') in Sekunden ab jetzt. Fuer Uhrzeiten zuerst self.time.now aufrufen.",
             PropertyList({
+                Property("kind", kPropertyTypeString),
                 Property("seconds", kPropertyTypeInteger, 1, 604800),
                 Property("label", kPropertyTypeString),
             }),
             [this](const PropertyList& props) -> ReturnValue {
-                StartAlarmInSeconds(
+                StartSlotInSeconds(
+                    props["kind"].value<std::string>(),
                     props["seconds"].value<int>(),
                     props["label"].value<std::string>()
                 );
@@ -426,10 +465,12 @@ private:
         );
         mcp.AddTool(
             "self.reminder.cancel",
-            "Bricht den aktiven Timer, Wecker oder das Klingeln ab.",
-            PropertyList(),
-            [this](const PropertyList&) -> ReturnValue {
-                CancelAlarm();
+            "Stoppt 'timer', 'alarm', 'ringing' oder 'all'.",
+            PropertyList({
+                Property("kind", kPropertyTypeString),
+            }),
+            [this](const PropertyList& props) -> ReturnValue {
+                CancelAlarm(props["kind"].value<std::string>());
                 return true;
             }
         );
@@ -477,7 +518,7 @@ private:
                 auto* indev = static_cast<lv_indev_t*>(lv_event_get_target(e));
                 auto* self = static_cast<decltype(this)>(lv_indev_get_user_data(indev));
                 if (self && self->alarm_ringing_) {
-                    self->CancelAlarm();
+                    self->StopRinging();
                     return;
                 }
                 Application::GetInstance().ToggleChatState();
