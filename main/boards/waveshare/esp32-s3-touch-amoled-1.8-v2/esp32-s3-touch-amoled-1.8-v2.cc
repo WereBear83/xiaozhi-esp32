@@ -2,6 +2,10 @@
 #include "display/lcd_display.h"
 #include "esp_lcd_co5300.h"
 #include "otto_emoji_display.h"
+#include "assets/lang_config.h"
+#include <esp_timer.h>
+#include <ctime>
+#include <cstdlib>
 
 #include "codecs/es8311_audio_codec.h"
 #include "application.h"
@@ -156,7 +160,7 @@ private:
     CustomLcdDisplay* display_;
     CustomBacklight* backlight_;
     esp_io_expander_handle_t io_expander = NULL;
-    PowerSaveTimer* power_save_timer_;
+    PowerSave* power_save_timer_;
     TaskHandle_t power_button_task_handle_ = nullptr;
     bool returning_to_brookesia_ = false;
 
@@ -326,6 +330,111 @@ private:
         backlight_->RestoreBrightness();
     }
 
+    esp_timer_handle_t alarm_timer_ = nullptr;
+    esp_timer_handle_t ring_timer_ = nullptr;
+    bool alarm_ringing_ = false;
+    std::string alarm_label_;
+
+    void EnsureAlarmTimers() {
+        if (!alarm_timer_) {
+            esp_timer_create_args_t args = {};
+            args.callback = [](void* arg) {
+                auto* self = static_cast<decltype(this)>(arg);
+                Application::GetInstance().Schedule([self]() {
+                    self->TriggerAlarm();
+                });
+            };
+            args.arg = this;
+            args.name = "scarlett_alarm";
+            ESP_ERROR_CHECK(esp_timer_create(&args, &alarm_timer_));
+        }
+        if (!ring_timer_) {
+            esp_timer_create_args_t args = {};
+            args.callback = [](void* arg) {
+                auto* self = static_cast<decltype(this)>(arg);
+                Application::GetInstance().Schedule([self]() {
+                    if (!self->alarm_ringing_) return;
+                    auto& audio = Application::GetInstance().GetAudioService();
+                    if (audio.IsPlaybackIdle()) {
+                        audio.PlaySound(Lang::Sounds::OGG_EXCLAMATION);
+                    }
+                });
+            };
+            args.arg = this;
+            args.name = "scarlett_ring";
+            ESP_ERROR_CHECK(esp_timer_create(&args, &ring_timer_));
+        }
+    }
+
+    void StartAlarmInSeconds(int seconds, const std::string& label) {
+        EnsureAlarmTimers();
+        CancelAlarm();
+        alarm_label_ = label.empty() ? "Erinnerung" : label;
+        ESP_ERROR_CHECK(esp_timer_start_once(alarm_timer_, static_cast<uint64_t>(seconds) * 1000000ULL));
+    }
+
+    void TriggerAlarm() {
+        alarm_ringing_ = true;
+        if (auto* disp = GetDisplay()) {
+            disp->ShowNotification(alarm_label_.c_str(), 15000);
+        }
+        Application::GetInstance().GetAudioService().PlaySound(Lang::Sounds::OGG_EXCLAMATION);
+        esp_timer_start_periodic(ring_timer_, 3000000ULL);
+    }
+
+    void CancelAlarm() {
+        alarm_ringing_ = false;
+        if (alarm_timer_) esp_timer_stop(alarm_timer_);
+        if (ring_timer_) esp_timer_stop(ring_timer_);
+    }
+
+    void InitializeAlarmTools() {
+        setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
+        tzset();
+
+        auto& mcp = McpServer::GetInstance();
+        mcp.AddTool(
+            "self.time.now",
+            "Gibt die aktuelle lokale Uhrzeit (Europe/Vienna) als YYYY-MM-DD HH:MM:SS zurueck.",
+            PropertyList(),
+            [](const PropertyList&) -> ReturnValue {
+                time_t now = time(nullptr);
+                if (now < 1700000000) {
+                    return std::string("unsynced");
+                }
+                struct tm tm_now {};
+                localtime_r(&now, &tm_now);
+                char buf[32];
+                strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tm_now);
+                return std::string(buf);
+            }
+        );
+        mcp.AddTool(
+            "self.reminder.set",
+            "Setzt Timer oder Wecker in Sekunden ab jetzt. Fuer Uhrzeiten zuerst self.time.now aufrufen.",
+            PropertyList({
+                Property("seconds", kPropertyTypeInteger, 1, 604800),
+                Property("label", kPropertyTypeString),
+            }),
+            [this](const PropertyList& props) -> ReturnValue {
+                StartAlarmInSeconds(
+                    props["seconds"].value<int>(),
+                    props["label"].value<std::string>()
+                );
+                return true;
+            }
+        );
+        mcp.AddTool(
+            "self.reminder.cancel",
+            "Bricht den aktiven Timer, Wecker oder das Klingeln ab.",
+            PropertyList(),
+            [this](const PropertyList&) -> ReturnValue {
+                CancelAlarm();
+                return true;
+            }
+        );
+    }
+
     void InitializeTouch() {
         esp_lcd_touch_handle_t tp;
         esp_lcd_touch_config_t tp_cfg = {
@@ -362,8 +471,15 @@ private:
         lv_indev_t* touch_indev = lvgl_port_add_touch(&touch_cfg);
 
         lvgl_port_lock(0);
+        lv_indev_set_user_data(touch_indev, this);
         lv_indev_add_event_cb(touch_indev, [](lv_event_t* e) {
             if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+                auto* indev = static_cast<lv_indev_t*>(lv_event_get_target(e));
+                auto* self = static_cast<decltype(this)>(lv_indev_get_user_data(indev));
+                if (self && self->alarm_ringing_) {
+                    self->CancelAlarm();
+                    return;
+                }
                 Application::GetInstance().ToggleChatState();
             }
         }, LV_EVENT_CLICKED, nullptr);
@@ -393,9 +509,10 @@ public:
         InitializeAxp2101();
         InitializeSpi();
         InitializeDisplay();
-         InitializeTouch();
+        InitializeTouch();
         InitializeButtons();
         InitializeTools();
+        InitializeAlarmTools();
     }
 
     virtual AudioCodec* GetAudioCodec() override {
