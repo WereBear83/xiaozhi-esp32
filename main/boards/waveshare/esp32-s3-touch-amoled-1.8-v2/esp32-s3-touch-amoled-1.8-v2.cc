@@ -6,6 +6,8 @@
 #include <esp_timer.h>
 #include <ctime>
 #include <cstdlib>
+#include <cmath>
+#include <vector>
 
 #include "codecs/es8311_audio_codec.h"
 #include "application.h"
@@ -395,14 +397,29 @@ private:
         if (power_save_timer_) {
             power_save_timer_->WakeUp();
         }
+        if (!Application::GetInstance().GetAudioService().IsPlaybackIdle()) {
+            return;
+        }
         auto* codec = GetAudioCodec();
-        if (codec) {
-            codec->EnableOutput(true);
-            if (codec->output_volume() < 80) {
-                codec->SetOutputVolume(80);
+        if (!codec) return;
+
+        codec->EnableOutput(true);
+        if (codec->output_volume() < 80) {
+            codec->SetOutputVolume(80);
+        }
+
+        const int sr = codec->output_sample_rate();
+        const int ch = codec->output_channels();
+        const int frames = (sr * 6) / 10;  // 600 ms
+        std::vector<int16_t> pcm(frames * ch);
+        for (int i = 0; i < frames; ++i) {
+            float env = (i < 400) ? (i / 400.0f) : ((frames - i < 400) ? ((frames - i) / 400.0f) : 1.0f);
+            int16_t s = static_cast<int16_t>(14000.0f * env * sinf(2.0f * 3.1415926f * 880.0f * i / sr));
+            for (int c = 0; c < ch; ++c) {
+                pcm[i * ch + c] = s;
             }
         }
-        Application::GetInstance().GetAudioService().PlaySound(Lang::Sounds::OGG_EXCLAMATION);
+        codec->OutputData(pcm);
     }
 
     void TriggerAlert(const std::string& label) {
