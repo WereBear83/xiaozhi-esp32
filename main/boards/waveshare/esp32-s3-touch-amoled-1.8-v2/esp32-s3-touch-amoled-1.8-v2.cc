@@ -368,10 +368,7 @@ private:
                 auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
                 Application::GetInstance().Schedule([self]() {
                     if (!self->alarm_ringing_) return;
-                    auto& audio = Application::GetInstance().GetAudioService();
-                    if (audio.IsPlaybackIdle()) {
-                        audio.PlaySound(Lang::Sounds::OGG_EXCLAMATION);
-                    }
+                    self->PlayAlertBeep();
                 });
             };
             args.arg = this;
@@ -394,12 +391,26 @@ private:
         }
     }
 
+    void PlayAlertBeep() {
+        if (power_save_timer_) {
+            power_save_timer_->WakeUp();
+        }
+        auto* codec = GetAudioCodec();
+        if (codec) {
+            codec->EnableOutput(true);
+            if (codec->output_volume() < 60) {
+                codec->SetOutputVolume(60);
+            }
+        }
+        Application::GetInstance().GetAudioService().PlaySound(Lang::Sounds::OGG_EXCLAMATION);
+    }
+
     void TriggerAlert(const std::string& label) {
         alarm_ringing_ = true;
         if (auto* disp = GetDisplay()) {
             disp->ShowNotification(label.c_str(), 15000);
         }
-        Application::GetInstance().GetAudioService().PlaySound(Lang::Sounds::OGG_EXCLAMATION);
+        PlayAlertBeep();
         esp_timer_stop(ring_timer_);
         esp_timer_start_periodic(ring_timer_, 3000000ULL);
     }
