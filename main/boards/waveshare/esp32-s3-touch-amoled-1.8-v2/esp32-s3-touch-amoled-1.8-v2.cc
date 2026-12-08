@@ -160,7 +160,7 @@ private:
     CustomLcdDisplay* display_;
     CustomBacklight* backlight_;
     esp_io_expander_handle_t io_expander = NULL;
-    PowerSave* power_save_timer_;
+    PowerSaveTimer* power_save_timer_;
     TaskHandle_t power_button_task_handle_ = nullptr;
     bool returning_to_brookesia_ = false;
 
@@ -341,7 +341,7 @@ private:
         if (!timer_handle_) {
             esp_timer_create_args_t args = {};
             args.callback = [](void* arg) {
-                auto* self = static_cast<decltype(this)>(arg);
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
                 Application::GetInstance().Schedule([self]() {
                     self->TriggerAlert(self->timer_label_);
                 });
@@ -353,7 +353,7 @@ private:
         if (!alarm_handle_) {
             esp_timer_create_args_t args = {};
             args.callback = [](void* arg) {
-                auto* self = static_cast<decltype(this)>(arg);
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
                 Application::GetInstance().Schedule([self]() {
                     self->TriggerAlert(self->alarm_label_);
                 });
@@ -365,7 +365,7 @@ private:
         if (!ring_timer_) {
             esp_timer_create_args_t args = {};
             args.callback = [](void* arg) {
-                auto* self = static_cast<decltype(this)>(arg);
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
                 Application::GetInstance().Schedule([self]() {
                     if (!self->alarm_ringing_) return;
                     auto& audio = Application::GetInstance().GetAudioService();
@@ -516,7 +516,7 @@ private:
         lv_indev_add_event_cb(touch_indev, [](lv_event_t* e) {
             if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
                 auto* indev = static_cast<lv_indev_t*>(lv_event_get_target(e));
-                auto* self = static_cast<decltype(this)>(lv_indev_get_user_data(indev));
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_indev_get_user_data(indev));
                 if (self && self->alarm_ringing_) {
                     self->StopRinging();
                     return;
