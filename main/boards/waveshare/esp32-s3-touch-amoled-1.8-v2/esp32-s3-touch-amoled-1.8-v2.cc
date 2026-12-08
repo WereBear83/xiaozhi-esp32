@@ -403,23 +403,35 @@ private:
         auto* codec = GetAudioCodec();
         if (!codec) return;
 
+        bool was_enabled = codec->output_enabled();
         codec->EnableOutput(true);
-        if (codec->output_volume() < 80) {
-            codec->SetOutputVolume(80);
+        if (!was_enabled) {
+            vTaskDelay(pdMS_TO_TICKS(50));
         }
 
         const int sr = codec->output_sample_rate();
         const int ch = codec->output_channels();
-        const int frames = (sr * 6) / 10;  // 600 ms
-        std::vector<int16_t> pcm(frames * ch);
-        for (int i = 0; i < frames; ++i) {
-            float env = (i < 400) ? (i / 400.0f) : ((frames - i < 400) ? ((frames - i) / 400.0f) : 1.0f);
-            int16_t s = static_cast<int16_t>(14000.0f * env * sinf(2.0f * 3.1415926f * 880.0f * i / sr));
-            for (int c = 0; c < ch; ++c) {
-                pcm[i * ch + c] = s;
+        auto play_tone = [&](float freq_hz, int ms) {
+            const int frames = (sr * ms) / 1000;
+            std::vector<int16_t> pcm(frames * ch);
+            for (int i = 0; i < frames; ++i) {
+                float env = (i < 200) ? (i / 200.0f) : ((frames - i < 200) ? ((frames - i) / 200.0f) : 1.0f);
+                float t = static_cast<float>(i) / sr;
+                float w = sinf(2.0f * 3.1415926f * freq_hz * t)
+                        + 0.45f * sinf(2.0f * 3.1415926f * (freq_hz * 2.0f) * t)
+                        + 0.30f * sinf(2.0f * 3.1415926f * (freq_hz * 3.0f) * t);
+                w = tanhf(1.6f * w);  // dichter, aber ohne hartes Knacken
+                int16_t s = static_cast<int16_t>(29000.0f * env * w);
+                for (int c = 0; c < ch; ++c) {
+                    pcm[i * ch + c] = s;
+                }
             }
-        }
-        codec->OutputData(pcm);
+            codec->OutputData(pcm);
+        };
+
+        play_tone(1500.0f, 220);
+        vTaskDelay(pdMS_TO_TICKS(60));
+        play_tone(2000.0f, 260);
     }
 
     void TriggerAlert(const std::string& label) {
