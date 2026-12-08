@@ -398,8 +398,8 @@ private:
         auto* codec = GetAudioCodec();
         if (codec) {
             codec->EnableOutput(true);
-            if (codec->output_volume() < 60) {
-                codec->SetOutputVolume(60);
+            if (codec->output_volume() < 80) {
+                codec->SetOutputVolume(80);
             }
         }
         Application::GetInstance().GetAudioService().PlaySound(Lang::Sounds::OGG_EXCLAMATION);
