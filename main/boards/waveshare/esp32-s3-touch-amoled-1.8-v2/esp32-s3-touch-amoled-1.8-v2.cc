@@ -357,6 +357,7 @@ private:
     bool warned_10_ = false;
     bool warned_5_ = false;
     bool announced_full_ = false;
+    std::string pending_battery_msg_;
     bool battery_auto_idle_ = false;
     bool battery_saw_speaking_ = false;
 
@@ -448,16 +449,17 @@ private:
         lvgl_port_unlock();
     }
 
-    void AnnounceBatteryEvent(const std::string& display_text, const std::string& prompt) {
-        if (auto* disp = GetDisplay()) {
-            disp->ShowNotification(display_text.c_str(), 5000);
-        }
-        Application::GetInstance().Schedule([this, prompt]() {
+    void AnnounceBatteryEvent(const std::string& display_text, const std::string& event_text) {
+        Application::GetInstance().Schedule([this, display_text, event_text]() {
+            if (auto* disp = GetDisplay()) {
+                disp->ShowNotification(display_text.c_str(), 5000);
+            }
             auto& app = Application::GetInstance();
             if (app.GetDeviceState() == kDeviceStateIdle) {
+                pending_battery_msg_ = event_text;
                 battery_auto_idle_ = true;
                 battery_saw_speaking_ = false;
-                app.WakeWordInvoke(prompt);
+                app.WakeWordInvoke("scarlett");
             }
         });
     }
@@ -665,6 +667,16 @@ private:
                 return true;
             }
         );
+        mcp.AddTool(
+            "self.battery.event",
+            "Gibt das letzte Akku-Ereignis zurueck (laden, abgesteckt, 10%, 5%, 100%).",
+            PropertyList(),
+            [this](const PropertyList&) -> ReturnValue {
+                std::string msg = pending_battery_msg_;
+                pending_battery_msg_.clear();
+                return msg.empty() ? std::string("none") : msg;
+            }
+        );
     }
 
     void InitializeTouch() {
@@ -798,12 +810,10 @@ public:
             announced_full_ = (on_power && level >= 100);
         } else {
             if (on_power && !prev_on_power_) {
-                AnnounceBatteryEvent("Akku wird geladen",
-                    "Sag dem Nutzer kurz auf Deutsch: Akku wird geladen.");
+                AnnounceBatteryEvent("Akku wird geladen", "Akku wird geladen");
             } else if (!on_power && prev_on_power_) {
                 AnnounceBatteryEvent("Akku: " + std::to_string(level) + "%",
-                    "Sag dem Nutzer kurz auf Deutsch, dass das Ladegeraet entfernt wurde und noch "
-                    + std::to_string(level) + " Prozent Akku uebrig sind.");
+                    "Ladegeraet entfernt, noch " + std::to_string(level) + " Prozent Akku");
             }
             prev_on_power_ = on_power;
 
@@ -812,8 +822,7 @@ public:
                 if (level > 7) warned_5_ = false;
                 if (level >= 100 && !announced_full_) {
                     announced_full_ = true;
-                    AnnounceBatteryEvent("Akku 100%",
-                        "Sag dem Nutzer kurz auf Deutsch: Der Akku ist voll geladen.");
+                    AnnounceBatteryEvent("Akku 100%", "Akku voll geladen (100 Prozent)");
                 } else if (level <= 95) {
                     announced_full_ = false;
                 }
@@ -822,12 +831,10 @@ public:
                 if (level <= 5 && !warned_5_) {
                     warned_5_ = true;
                     warned_10_ = true;
-                    AnnounceBatteryEvent("Akku 5%",
-                        "Sag dem Nutzer kurz auf Deutsch, dass nur noch 5 Prozent Akku uebrig sind.");
+                    AnnounceBatteryEvent("Akku 5%", "Akku bei 5 Prozent");
                 } else if (level <= 10 && !warned_10_) {
                     warned_10_ = true;
-                    AnnounceBatteryEvent("Akku 10%",
-                        "Sag dem Nutzer kurz auf Deutsch, dass nur noch 10 Prozent Akku uebrig sind.");
+                    AnnounceBatteryEvent("Akku 10%", "Akku bei 10 Prozent");
                 }
             }
         }
