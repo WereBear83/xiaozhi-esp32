@@ -345,6 +345,91 @@ private:
     std::string timer_label_;
     std::string alarm_label_;
 
+    lv_obj_t* matrix_overlay_ = nullptr;
+    std::vector<lv_obj_t*> matrix_cols_;
+    std::vector<int> matrix_heads_;
+    std::vector<int> matrix_speeds_;
+    lv_timer_t* matrix_timer_ = nullptr;
+
+    bool battery_init_ = false;
+    bool prev_on_power_ = false;
+    bool warned_10_ = false;
+    bool warned_5_ = false;
+
+    void InitializeMatrixStandby() {
+        if (!lvgl_port_lock(100)) return;
+
+        lv_obj_t* parent = lv_layer_top();
+        matrix_overlay_ = lv_obj_create(parent);
+        lv_obj_remove_style_all(matrix_overlay_);
+        lv_obj_set_size(matrix_overlay_, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        lv_obj_set_style_bg_color(matrix_overlay_, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(matrix_overlay_, LV_OPA_COVER, 0);
+        lv_obj_clear_flag(matrix_overlay_, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+
+        const int cols = 12;
+        const int col_w = DISPLAY_WIDTH / cols;
+        matrix_cols_.clear();
+        matrix_heads_.clear();
+        matrix_speeds_.clear();
+
+        for (int c = 0; c < cols; ++c) {
+            lv_obj_t* lbl = lv_label_create(matrix_overlay_);
+            lv_obj_set_pos(lbl, c * col_w + 4, 0);
+            lv_obj_set_style_text_color(lbl, lv_color_hex(0x00FF66), 0);
+            lv_obj_set_style_text_line_space(lbl, 6, 0);
+            lv_label_set_text(lbl, "");
+            matrix_cols_.push_back(lbl);
+            matrix_heads_.push_back((c * 3) % 14);
+            matrix_speeds_.push_back(1 + (c % 2));
+        }
+
+        matrix_timer_ = lv_timer_create([](lv_timer_t* t) {
+            auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_timer_get_user_data(t));
+            if (!self || !self->matrix_overlay_) return;
+
+            bool show = (Application::GetInstance().GetDeviceState() == kDeviceStateIdle)
+                        && !self->alarm_ringing_;
+            if (!show) {
+                lv_obj_add_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
+                return;
+            }
+            lv_obj_clear_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
+
+            static const char kGlyphs[] = "0123456789ABCDEFZ*+:";
+            const int rows = 14;
+            for (size_t c = 0; c < self->matrix_cols_.size(); ++c) {
+                self->matrix_heads_[c] = (self->matrix_heads_[c] + self->matrix_speeds_[c]) % (rows + 6);
+                std::string text;
+                text.reserve(rows * 2);
+                for (int r = 0; r < rows; ++r) {
+                    int dist = self->matrix_heads_[c] - r;
+                    if (dist >= 0 && dist < 5) {
+                        text.push_back(kGlyphs[(r * 7 + c * 13 + self->matrix_heads_[c]) % (sizeof(kGlyphs) - 1)]);
+                    } else {
+                        text.push_back(' ');
+                    }
+                    if (r + 1 < rows) text.push_back('\n');
+                }
+                lv_label_set_text(self->matrix_cols_[c], text.c_str());
+            }
+        }, 120, this);
+
+        lvgl_port_unlock();
+    }
+
+    void AnnounceBatteryEvent(const std::string& display_text, const std::string& prompt) {
+        if (auto* disp = GetDisplay()) {
+            disp->ShowNotification(display_text.c_str(), 5000);
+        }
+        Application::GetInstance().Schedule([prompt]() {
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() == kDeviceStateIdle) {
+                app.WakeWordInvoke(prompt);
+            }
+        });
+    }
+
     void EnsureAlarmTimers() {
         if (!timer_handle_) {
             esp_timer_create_args_t args = {};
@@ -643,6 +728,7 @@ public:
         }
         #endif
         InitializeAlarmTools();
+        InitializeMatrixStandby();
     }
 
     virtual AudioCodec* GetAudioCodec() override {
@@ -670,6 +756,41 @@ public:
         }
 
         level = pmic_->GetBatteryLevel();
+
+        bool on_power = !discharging;
+        if (!battery_init_) {
+            battery_init_ = true;
+            prev_on_power_ = on_power;
+            warned_10_ = (level <= 10);
+            warned_5_ = (level <= 5);
+        } else {
+            if (on_power && !prev_on_power_) {
+                AnnounceBatteryEvent("Akku wird geladen",
+                    "Sag dem Nutzer kurz auf Deutsch: Akku wird geladen.");
+            } else if (!on_power && prev_on_power_) {
+                AnnounceBatteryEvent("Akku: " + std::to_string(level) + "%",
+                    "Sag dem Nutzer kurz auf Deutsch, dass das Ladegeraet entfernt wurde und noch "
+                    + std::to_string(level) + " Prozent Akku uebrig sind.");
+            }
+            prev_on_power_ = on_power;
+
+            if (on_power) {
+                if (level > 12) warned_10_ = false;
+                if (level > 7) warned_5_ = false;
+            } else {
+                if (level <= 5 && !warned_5_) {
+                    warned_5_ = true;
+                    warned_10_ = true;
+                    AnnounceBatteryEvent("Akku 5%",
+                        "Sag dem Nutzer kurz auf Deutsch, dass nur noch 5 Prozent Akku uebrig sind.");
+                } else if (level <= 10 && !warned_10_) {
+                    warned_10_ = true;
+                    AnnounceBatteryEvent("Akku 10%",
+                        "Sag dem Nutzer kurz auf Deutsch, dass nur noch 10 Prozent Akku uebrig sind.");
+                }
+            }
+        }
+
         return true;
     }
 
