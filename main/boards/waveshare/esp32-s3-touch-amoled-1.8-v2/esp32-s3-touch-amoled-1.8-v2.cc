@@ -368,7 +368,8 @@ private:
         lv_obj_set_size(matrix_overlay_, DISPLAY_WIDTH, DISPLAY_HEIGHT);
         lv_obj_set_style_bg_color(matrix_overlay_, lv_color_black(), 0);
         lv_obj_set_style_bg_opa(matrix_overlay_, LV_OPA_COVER, 0);
-        lv_obj_clear_flag(matrix_overlay_, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(matrix_overlay_, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(matrix_overlay_, LV_OBJ_FLAG_SCROLLABLE);
 
         const int cols = 12;
         const int col_w = DISPLAY_WIDTH / cols;
