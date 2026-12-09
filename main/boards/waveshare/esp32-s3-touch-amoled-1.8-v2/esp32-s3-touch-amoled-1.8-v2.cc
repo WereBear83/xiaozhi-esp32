@@ -427,7 +427,7 @@ private:
             lv_obj_clear_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
 
             static const char kGlyphs[] = "0123456789ABCDEFZ*+:";
-            const int rows = 14;
+            const int rows = 21;
             for (size_t c = 0; c < self->matrix_cols_.size(); ++c) {
                 self->matrix_heads_[c] = (self->matrix_heads_[c] + self->matrix_speeds_[c]) % (rows + 6);
                 std::string text;
