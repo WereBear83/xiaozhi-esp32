@@ -356,6 +356,7 @@ private:
     bool prev_on_power_ = false;
     bool warned_10_ = false;
     bool warned_5_ = false;
+    bool announced_full_ = false;
     bool battery_auto_idle_ = false;
     bool battery_saw_speaking_ = false;
 
@@ -794,6 +795,7 @@ public:
             prev_on_power_ = on_power;
             warned_10_ = (level <= 10);
             warned_5_ = (level <= 5);
+            announced_full_ = (on_power && level >= 100);
         } else {
             if (on_power && !prev_on_power_) {
                 AnnounceBatteryEvent("Akku wird geladen",
@@ -808,7 +810,15 @@ public:
             if (on_power) {
                 if (level > 12) warned_10_ = false;
                 if (level > 7) warned_5_ = false;
+                if (level >= 100 && !announced_full_) {
+                    announced_full_ = true;
+                    AnnounceBatteryEvent("Akku 100%",
+                        "Sag dem Nutzer kurz auf Deutsch: Der Akku ist voll geladen.");
+                } else if (level <= 95) {
+                    announced_full_ = false;
+                }
             } else {
+                announced_full_ = false;
                 if (level <= 5 && !warned_5_) {
                     warned_5_ = true;
                     warned_10_ = true;
