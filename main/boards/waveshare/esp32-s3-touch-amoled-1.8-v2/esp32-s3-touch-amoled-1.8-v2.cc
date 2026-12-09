@@ -350,6 +350,7 @@ private:
     std::vector<int> matrix_heads_;
     std::vector<int> matrix_speeds_;
     lv_timer_t* matrix_timer_ = nullptr;
+    int64_t idle_since_us_ = 0;
 
     bool battery_init_ = false;
     bool prev_on_power_ = false;
@@ -388,9 +389,19 @@ private:
             auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_timer_get_user_data(t));
             if (!self || !self->matrix_overlay_) return;
 
-            bool show = (Application::GetInstance().GetDeviceState() == kDeviceStateIdle)
-                        && !self->alarm_ringing_;
-            if (!show) {
+             bool eligible = (Application::GetInstance().GetDeviceState() == kDeviceStateIdle)
+                            && !self->alarm_ringing_
+                            && self->prev_on_power_;
+            if (!eligible) {
+                self->idle_since_us_ = 0;
+                lv_obj_add_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
+                return;
+            }
+            int64_t now_us = esp_timer_get_time();
+            if (self->idle_since_us_ == 0) {
+                self->idle_since_us_ = now_us;
+            }
+            if (now_us - self->idle_since_us_ < 30000000LL) {
                 lv_obj_add_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
                 return;
             }
