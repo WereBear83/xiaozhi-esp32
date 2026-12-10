@@ -1,0 +1,38 @@
+name: Build S3 AMOLED 1.8v2 (Scarlett)
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_wifi:
+        description: Mit WLAN bauen
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build WAVESHARE/ESP32-S3-Touch-AMOLED-1.8-v2
+        env:
+          INCLUDE_WIFI: ${{ inputs.include_wifi }}
+          WIFI_SSID: ${{ secrets.WIFI_SSID }}
+          WIFI_PASSWORD: ${{ secrets.WIFI_PASSWORD }}
+        run: |
+          if [ "$INCLUDE_WIFI" = "true" ] && [ -n "$WIFI_SSID" ] && [ -n "$WIFI_PASSWORD" ]; then
+            printf '#pragma once\n#define SCARLETT_WIFI_SSID "%s"\n#define SCARLETT_WIFI_PASSWORD "%s"\n' "$WIFI_SSID" "$WIFI_PASSWORD" > main/boards/waveshare/esp32-s3-touch-amoled-1.8-v2/scarlett_wifi_secrets.h
+          fi
+          . "$IDF_PATH/export.sh"
+          python3 scripts/build.py waveshare/esp32-s3-touch-amoled-1.8-v2 --language de-DE --wake-word scarlett --zip
+
+      - name: Upload Firmware ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.include_wifi && 'Scarlett-1.8v2-wifi' || 'Scarlett-1.8v2-neutral' }}
+          path: releases/*.zip
