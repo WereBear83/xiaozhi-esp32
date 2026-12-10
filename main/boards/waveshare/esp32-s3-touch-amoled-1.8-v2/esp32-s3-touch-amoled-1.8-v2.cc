@@ -382,7 +382,7 @@ private:
         for (int c = 0; c < cols; ++c) {
             lv_obj_t* lbl = lv_label_create(matrix_overlay_);
             lv_obj_set_pos(lbl, c * col_w + 4, 0);
-            lv_obj_set_style_text_color(lbl, lv_color_hex(0x00FF66), 0);
+            lv_obj_set_style_text_color(lbl, lv_color_hex(0x3B82F6), 0);
             lv_obj_set_style_text_line_space(lbl, 6, 0);
             lv_label_set_text(lbl, "");
             matrix_cols_.push_back(lbl);
