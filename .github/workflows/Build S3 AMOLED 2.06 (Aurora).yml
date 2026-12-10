@@ -30,6 +30,8 @@ jobs:
           fi
           . "$IDF_PATH/export.sh"
           python3 scripts/build.py waveshare/esp32-s3-touch-amoled-2.06 --language de-DE --wake-word aurora --zip
+          xtensa-esp32s3-elf-addr2line -pfiaC -e build/xiaozhi.elf \
+            0x420D4604 0x4202E34C 0x4202CA76 0x42023202 0x4202A656 0x42009CD9
 
       - name: Upload Firmware ZIP
         uses: actions/upload-artifact@v7
