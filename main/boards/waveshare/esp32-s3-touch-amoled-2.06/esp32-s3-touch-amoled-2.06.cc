@@ -288,7 +288,7 @@ private:
         lv_obj_clear_flag(matrix_overlay_, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_clear_flag(matrix_overlay_, LV_OBJ_FLAG_SCROLLABLE);
 
-        const int cols = 12;
+        const int cols = 13;
         const int col_w = DISPLAY_WIDTH / cols;
         matrix_cols_.clear();
         matrix_heads_.clear();
@@ -306,7 +306,7 @@ private:
         }
 
         matrix_timer_ = lv_timer_create([](lv_timer_t* t) {
-            auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_timer_get_user_data(t));
+            auto* self = static_cast<WaveshareEsp32s3TouchAMOLED2inch06*>(lv_timer_get_user_data(t));
             if (!self || !self->matrix_overlay_) return;
             
             bool eligible = (Application::GetInstance().GetDeviceState() == kDeviceStateIdle)
@@ -328,7 +328,7 @@ private:
             lv_obj_clear_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
 
             static const char kGlyphs[] = "0123456789ABCDEFZ*+:";
-            const int rows = 21;
+            const int rows = 24;
             for (size_t c = 0; c < self->matrix_cols_.size(); ++c) {
                 self->matrix_heads_[c] = (self->matrix_heads_[c] + self->matrix_speeds_[c]) % (rows + 6);
                 std::string text;
@@ -362,7 +362,7 @@ private:
                 lv_timer_set_repeat_count(redraw, 1);
 
                 lv_timer_t* clear = lv_timer_create([](lv_timer_t* t) {
-                    auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_timer_get_user_data(t));
+                    auto* self = static_cast<WaveshareEsp32s3TouchAMOLED2inch06*>(lv_timer_get_user_data(t));
                     if (!self) return;
                     if (auto* disp = self->GetDisplay()) {
                         disp->SetChatMessage("system", "");
@@ -378,7 +378,7 @@ private:
         if (!timer_handle_) {
             esp_timer_create_args_t args = {};
             args.callback = [](void* arg) {
-                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED2inch06*>(arg);
                 Application::GetInstance().Schedule([self]() {
                     self->TriggerAlert(self->timer_label_);
                 });
@@ -390,7 +390,7 @@ private:
         if (!alarm_handle_) {
             esp_timer_create_args_t args = {};
             args.callback = [](void* arg) {
-                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED2inch06*>(arg);
                 Application::GetInstance().Schedule([self]() {
                     self->TriggerAlert(self->alarm_label_);
                 });
@@ -402,7 +402,7 @@ private:
         if (!ring_timer_) {
             esp_timer_create_args_t args = {};
             args.callback = [](void* arg) {
-                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED2inch06*>(arg);
                 Application::GetInstance().Schedule([self]() {
                     if (!self->alarm_ringing_) return;
                     self->PlayAlertBeep();
@@ -639,7 +639,7 @@ private:
         lv_indev_add_event_cb(touch_indev, [](lv_event_t* e) {
             if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
                 auto* indev = static_cast<lv_indev_t*>(lv_event_get_target(e));
-                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_indev_get_user_data(indev));
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED2inch06*>(lv_indev_get_user_data(indev));
                 if (self && self->alarm_ringing_) {
                     self->StopRinging();
                     return;
