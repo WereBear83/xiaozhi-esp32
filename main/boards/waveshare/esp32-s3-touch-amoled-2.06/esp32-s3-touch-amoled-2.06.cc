@@ -254,6 +254,404 @@ private:
         backlight_->RestoreBrightness();
     }
 
+    esp_timer_handle_t timer_handle_ = nullptr;
+    esp_timer_handle_t alarm_handle_ = nullptr;
+    esp_timer_handle_t ring_timer_ = nullptr;
+    bool alarm_ringing_ = false;
+    int saved_volume_ = -1;
+    bool volume_overridden_ = false;
+    std::string timer_label_;
+    std::string alarm_label_;
+
+    lv_obj_t* matrix_overlay_ = nullptr;
+    std::vector<lv_obj_t*> matrix_cols_;
+    std::vector<int> matrix_heads_;
+    std::vector<int> matrix_speeds_;
+    lv_timer_t* matrix_timer_ = nullptr;
+    int64_t idle_since_us_ = 0;
+
+    bool battery_init_ = false;
+    bool prev_on_power_ = false;
+    bool warned_10_ = false;
+    bool warned_5_ = false;
+    bool announced_full_ = false;
+
+    void InitializeMatrixStandby() {
+        if (!lvgl_port_lock(100)) return;
+
+        lv_obj_t* parent = lv_layer_top();
+        matrix_overlay_ = lv_obj_create(parent);
+        lv_obj_remove_style_all(matrix_overlay_);
+        lv_obj_set_size(matrix_overlay_, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        lv_obj_set_style_bg_color(matrix_overlay_, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(matrix_overlay_, LV_OPA_COVER, 0);
+        lv_obj_clear_flag(matrix_overlay_, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_clear_flag(matrix_overlay_, LV_OBJ_FLAG_SCROLLABLE);
+
+        const int cols = 12;
+        const int col_w = DISPLAY_WIDTH / cols;
+        matrix_cols_.clear();
+        matrix_heads_.clear();
+        matrix_speeds_.clear();
+
+        for (int c = 0; c < cols; ++c) {
+            lv_obj_t* lbl = lv_label_create(matrix_overlay_);
+            lv_obj_set_pos(lbl, c * col_w + 4, 0);
+            lv_obj_set_style_text_color(lbl, lv_color_hex(0x3B82F6), 0);
+            lv_obj_set_style_text_line_space(lbl, 6, 0);
+            lv_label_set_text(lbl, "");
+            matrix_cols_.push_back(lbl);
+            matrix_heads_.push_back((c * 3) % 14);
+            matrix_speeds_.push_back(1 + (c % 2));
+        }
+
+        matrix_timer_ = lv_timer_create([](lv_timer_t* t) {
+            auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_timer_get_user_data(t));
+            if (!self || !self->matrix_overlay_) return;
+            
+            bool eligible = (Application::GetInstance().GetDeviceState() == kDeviceStateIdle)
+                            && !self->alarm_ringing_
+                            && self->prev_on_power_;
+            if (!eligible) {
+                self->idle_since_us_ = 0;
+                lv_obj_add_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
+                return;
+            }
+            int64_t now_us = esp_timer_get_time();
+            if (self->idle_since_us_ == 0) {
+                self->idle_since_us_ = now_us;
+            }
+            if (now_us - self->idle_since_us_ < 30000000LL) {
+                lv_obj_add_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
+                return;
+            }
+            lv_obj_clear_flag(self->matrix_overlay_, LV_OBJ_FLAG_HIDDEN);
+
+            static const char kGlyphs[] = "0123456789ABCDEFZ*+:";
+            const int rows = 21;
+            for (size_t c = 0; c < self->matrix_cols_.size(); ++c) {
+                self->matrix_heads_[c] = (self->matrix_heads_[c] + self->matrix_speeds_[c]) % (rows + 6);
+                std::string text;
+                text.reserve(rows * 2);
+                for (int r = 0; r < rows; ++r) {
+                    int dist = self->matrix_heads_[c] - r;
+                    if (dist >= 0 && dist < 5) {
+                        text.push_back(kGlyphs[(r * 7 + c * 13 + self->matrix_heads_[c]) % (sizeof(kGlyphs) - 1)]);
+                    } else {
+                        text.push_back(' ');
+                    }
+                    if (r + 1 < rows) text.push_back('\n');
+                }
+                lv_label_set_text(self->matrix_cols_[c], text.c_str());
+            }
+        }, 120, this);
+
+        lvgl_port_unlock();
+    }
+
+    void AnnounceBatteryEvent(const std::string& display_text, const std::string&) {
+        Application::GetInstance().Schedule([this, display_text]() {
+            if (auto* disp = GetDisplay()) {
+                disp->SetChatMessage("system", display_text.c_str());
+            }
+            PlayAlertBeep(1, true);
+            if (lvgl_port_lock(100)) {
+                lv_timer_t* redraw = lv_timer_create([](lv_timer_t*) {
+                    lv_obj_invalidate(lv_screen_active());
+                }, 600, nullptr);
+                lv_timer_set_repeat_count(redraw, 1);
+
+                lv_timer_t* clear = lv_timer_create([](lv_timer_t* t) {
+                    auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_timer_get_user_data(t));
+                    if (!self) return;
+                    if (auto* disp = self->GetDisplay()) {
+                        disp->SetChatMessage("system", "");
+                    }
+                }, 5000, this);
+                lv_timer_set_repeat_count(clear, 1);
+                lvgl_port_unlock();
+            }
+        });
+    }
+
+    void EnsureAlarmTimers() {
+        if (!timer_handle_) {
+            esp_timer_create_args_t args = {};
+            args.callback = [](void* arg) {
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
+                Application::GetInstance().Schedule([self]() {
+                    self->TriggerAlert(self->timer_label_);
+                });
+            };
+            args.arg = this;
+            args.name = "scarlett_timer";
+            ESP_ERROR_CHECK(esp_timer_create(&args, &timer_handle_));
+        }
+        if (!alarm_handle_) {
+            esp_timer_create_args_t args = {};
+            args.callback = [](void* arg) {
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
+                Application::GetInstance().Schedule([self]() {
+                    self->TriggerAlert(self->alarm_label_);
+                });
+            };
+            args.arg = this;
+            args.name = "scarlett_alarm";
+            ESP_ERROR_CHECK(esp_timer_create(&args, &alarm_handle_));
+        }
+        if (!ring_timer_) {
+            esp_timer_create_args_t args = {};
+            args.callback = [](void* arg) {
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(arg);
+                Application::GetInstance().Schedule([self]() {
+                    if (!self->alarm_ringing_) return;
+                    self->PlayAlertBeep();
+                });
+            };
+            args.arg = this;
+            args.name = "scarlett_ring";
+            ESP_ERROR_CHECK(esp_timer_create(&args, &ring_timer_));
+        }
+    }
+
+    void StartSlotInSeconds(const std::string& kind, int seconds, const std::string& label) {
+        EnsureAlarmTimers();
+        uint64_t us = static_cast<uint64_t>(seconds) * 1000000ULL;
+        if (kind == "alarm") {
+            esp_timer_stop(alarm_handle_);
+            alarm_label_ = label.empty() ? "Wecker" : label;
+            ESP_ERROR_CHECK(esp_timer_start_once(alarm_handle_, us));
+        } else {
+            esp_timer_stop(timer_handle_);
+            timer_label_ = label.empty() ? "Timer" : label;
+            ESP_ERROR_CHECK(esp_timer_start_once(timer_handle_, us));
+        }
+    }
+
+    void PlayAlertBeep(int count = 4, bool restore_volume = false) {
+        if (power_save_timer_) {
+            power_save_timer_->WakeUp();
+        }
+        if (!Application::GetInstance().GetAudioService().IsPlaybackIdle()) {
+            return;
+        }
+        auto* codec = GetAudioCodec();
+        if (!codec) return;
+
+        int prev_vol = codec->output_volume();
+        bool was_enabled = codec->output_enabled();
+        codec->EnableOutput(true);
+        if (!restore_volume && prev_vol != 95) {
+            codec->SetOutputVolume(95);
+        }
+        if (!was_enabled) {
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+
+        const int sr = codec->output_sample_rate();
+        const int ch = codec->output_channels();
+        auto play_casio = [&](int ms) {
+            const int frames = (sr * ms) / 1000;
+            const int fade = sr / 400;
+            std::vector<int16_t> pcm(frames * ch);
+            for (int i = 0; i < frames; ++i) {
+                float env = 1.0f;
+                if (i < fade) env = static_cast<float>(i) / fade;
+                else if (frames - i < fade) env = static_cast<float>(frames - i) / fade;
+
+                float t = static_cast<float>(i) / sr;
+                float f = 4000.0f;
+                float w = sinf(2.0f * 3.1415926f * f * t)
+                        + 0.33f * sinf(2.0f * 3.1415926f * (f * 3.0f) * t)
+                        + 0.20f * sinf(2.0f * 3.1415926f * (f * 5.0f) * t);
+                w = tanhf(2.2f * w);
+                int16_t s = static_cast<int16_t>(26000.0f * env * w);
+                for (int c = 0; c < ch; ++c) {
+                    pcm[i * ch + c] = s;
+                }
+            }
+            codec->OutputData(pcm);
+        };
+
+        for (int k = 0; k < count; ++k) {
+            play_casio(k + 1 == count && count == 4 ? 80 : 65);
+            if (k + 1 < count) {
+                vTaskDelay(pdMS_TO_TICKS(65));
+            }
+        }
+
+        if (restore_volume && codec->output_volume() != prev_vol) {
+            codec->SetOutputVolume(prev_vol);
+        }
+    }
+
+    void TriggerAlert(const std::string& label) {
+        alarm_ringing_ = true;
+        if (auto* codec = GetAudioCodec()) {
+            if (!volume_overridden_) {
+                saved_volume_ = codec->output_volume();
+                volume_overridden_ = true;
+            }
+            codec->SetOutputVolume(95);
+        }
+        if (auto* disp = GetDisplay()) {
+            disp->ShowNotification(label.c_str(), 15000);
+        }
+        PlayAlertBeep();
+        esp_timer_stop(ring_timer_);
+        esp_timer_start_periodic(ring_timer_, 1000000ULL);
+    }
+
+    void StopRinging() {
+        alarm_ringing_ = false;
+        if (ring_timer_) esp_timer_stop(ring_timer_);
+        if (auto* disp = GetDisplay()) {
+            disp->ShowNotification("", 1);
+        }
+        if (volume_overridden_) {
+            if (auto* codec = GetAudioCodec(); codec && saved_volume_ >= 0) {
+                codec->SetOutputVolume(saved_volume_);
+            }
+            volume_overridden_ = false;
+            saved_volume_ = -1;
+        }
+    }
+
+    void CancelAlarm(std::string kind = "all") {
+        if (kind == "wecker") kind = "alarm";
+        if (kind == "countdown") kind = "timer";
+        if (kind == "beides") kind = "all";
+
+        if (alarm_ringing_) {
+            StopRinging();
+        }
+        if (kind == "ringing") {
+            return;
+        }
+        if (kind == "timer" || kind == "all") {
+            if (timer_handle_) esp_timer_stop(timer_handle_);
+        }
+        if (kind == "alarm" || kind == "all") {
+            if (alarm_handle_) esp_timer_stop(alarm_handle_);
+        }
+    }
+
+     void InitializeAlarmTools() {
+        auto& mcp = McpServer::GetInstance();
+        mcp.AddTool(
+            "self.time.now",
+            "Gibt die aktuelle lokale Uhrzeit (Europe/Vienna) als YYYY-MM-DD HH:MM:SS zurueck.",
+            PropertyList(),
+            [](const PropertyList&) -> ReturnValue {
+                time_t now = time(nullptr);
+                if (now < 1700000000) {
+                    return std::string("unsynced");
+                }
+                struct tm tm_now {};
+                localtime_r(&now, &tm_now);
+                char buf[32];
+                strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tm_now);
+                return std::string(buf);
+            }
+        );
+        mcp.AddTool(
+            "self.reminder.set",
+            "Setzt einen Timer (kind='timer') oder Wecker (kind='alarm') in Sekunden ab jetzt. Fuer Uhrzeiten zuerst self.time.now aufrufen.",
+            PropertyList({
+                Property("kind", kPropertyTypeString),
+                Property("seconds", kPropertyTypeInteger, 1, 604800),
+                Property("label", kPropertyTypeString),
+            }),
+            [this](const PropertyList& props) -> ReturnValue {
+                StartSlotInSeconds(
+                    props["kind"].value<std::string>(),
+                    props["seconds"].value<int>(),
+                    props["label"].value<std::string>()
+                );
+                return true;
+            }
+        );
+        mcp.AddTool(
+            "self.reminder.cancel",
+            "Stoppt 'timer', 'alarm', 'ringing' oder 'all'.",
+            PropertyList({
+                Property("kind", kPropertyTypeString),
+            }),
+            [this](const PropertyList& props) -> ReturnValue {
+                CancelAlarm(props["kind"].value<std::string>());
+                return true;
+            }
+        );
+         mcp.AddTool(
+            "self.battery.event",
+            "Gibt den aktuellen Akkustand in Prozent und den Ladezustand zurueck (auf Nachfrage nach Akku oder Batterie aufrufen).",
+            PropertyList(),
+            [this](const PropertyList&) -> ReturnValue {
+                if (!pmic_) {
+                    return std::string("unbekannt");
+                }
+                int level = pmic_->GetBatteryLevel();
+                bool charging = pmic_->IsCharging();
+                bool discharging = pmic_->IsDischarging();
+                std::string state = !discharging ? (charging ? "laedt" : "am Kabel") : "Akkubetrieb";
+                return std::to_string(level) + " Prozent (" + state + ")";
+            }
+        );
+    }
+
+    void InitializeTouch() {
+        esp_lcd_touch_handle_t tp;
+        esp_lcd_touch_config_t tp_cfg = {
+            .x_max = DISPLAY_WIDTH - 1,
+            .y_max = DISPLAY_HEIGHT - 1,
+            .rst_gpio_num = GPIO_NUM_39,
+            .int_gpio_num = GPIO_NUM_13,
+            .levels = {
+                .reset = 0,
+                .interrupt = 0,
+            },
+            .flags = {
+                .swap_xy = 0,
+                .mirror_x = 0,
+                .mirror_y = 0,
+            },
+        };
+        esp_lcd_panel_io_handle_t tp_io_handle = NULL;
+        esp_lcd_panel_io_i2c_config_t tp_io_config = {};
+        tp_io_config.dev_addr = ESP_LCD_TOUCH_IO_I2C_CST816S_ADDRESS;
+        tp_io_config.scl_speed_hz = 400 * 1000;
+        tp_io_config.control_phase_bytes = 1;
+        tp_io_config.dc_bit_offset = 0;
+        tp_io_config.lcd_cmd_bits = 8;
+        tp_io_config.lcd_param_bits = 0;
+        tp_io_config.flags.disable_control_phase = 1;
+        ESP_ERROR_CHECK(esp_lcd_new_panel_io_i2c(codec_i2c_bus_, &tp_io_config, &tp_io_handle));
+        ESP_LOGI(TAG, "Initialize touch controller");
+        ESP_ERROR_CHECK(esp_lcd_touch_new_i2c_cst816s(tp_io_handle, &tp_cfg, &tp));
+        const lvgl_port_touch_cfg_t touch_cfg = {
+            .disp = lv_display_get_default(),
+            .handle = tp,
+        };
+        lv_indev_t* touch_indev = lvgl_port_add_touch(&touch_cfg);
+
+        lvgl_port_lock(0);
+        lv_indev_set_user_data(touch_indev, this);
+        lv_indev_add_event_cb(touch_indev, [](lv_event_t* e) {
+            if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+                auto* indev = static_cast<lv_indev_t*>(lv_event_get_target(e));
+                auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_indev_get_user_data(indev));
+                if (self && self->alarm_ringing_) {
+                    self->StopRinging();
+                    return;
+                }
+                Application::GetInstance().ToggleChatState();
+            }
+        }, LV_EVENT_CLICKED, nullptr);
+        lvgl_port_unlock();
+
+        ESP_LOGI(TAG, "Touch panel initialized successfully");
+    }
+
     // 初始化工具
     void InitializeTools() {
         auto &mcp_server = McpServer::GetInstance();
