@@ -1,17 +1,12 @@
 {
     "manufacturer": "waveshare",
-    "type": "esp32-s3-touch-amoled-2.06",
+    "type": "esp32-s3-touch-amoled-1.8-v2",
     "target": "esp32s3",
     "builds": [
         {
-            "name": "esp32-s3-touch-amoled-2.06",
+            "name": "esp32-s3-touch-amoled-1.8-v2",
             "sdkconfig_append": [
-                "CONFIG_USE_WECHAT_MESSAGE_STYLE=n",
-                "CONFIG_USE_DEVICE_AEC=y",
-                "CONFIG_WAKE_WORD_TYPE_CUSTOM=y",
-                "CONFIG_CUSTOM_WAKE_WORD=\"ao r ao r ah\"",
-                "CONFIG_CUSTOM_WAKE_WORD_DISPLAY=\"Aurora\"",
-                "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=20"
+                "CONFIG_USE_WECHAT_MESSAGE_STYLE=n"
             ]
         }
     ]
