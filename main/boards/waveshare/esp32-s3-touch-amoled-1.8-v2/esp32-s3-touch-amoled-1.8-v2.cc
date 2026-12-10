@@ -440,6 +440,15 @@ private:
                     lv_obj_invalidate(lv_screen_active());
                 }, 600, nullptr);
                 lv_timer_set_repeat_count(redraw, 1);
+
+                lv_timer_t* clear = lv_timer_create([](lv_timer_t* t) {
+                    auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_timer_get_user_data(t));
+                    if (!self) return;
+                    if (auto* disp = self->GetDisplay()) {
+                        disp->SetChatMessage("system", "");
+                    }
+                }, 5000, this);
+                lv_timer_set_repeat_count(clear, 1);
                 lvgl_port_unlock();
             }
         });
