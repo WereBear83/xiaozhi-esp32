@@ -85,6 +85,13 @@ static const sh8601_lcd_init_cmd_t vendor_specific_init[] = {
     {0x51, (uint8_t []){0xFF}, 1, 0},
 };
 
+static void rounder_event_cb(lv_event_t* e) {
+    lv_area_t* area = lv_event_get_invalidated_area(e);
+    area->x1 &= ~1;
+    area->y1 &= ~1;
+    area->x2 |= 1;
+    area->y2 |= 1;
+}
 // 在waveshare_amoled_2_06类之前添加新的显示类
 class CustomLcdDisplay : public OttoEmojiDisplay {
 public:
