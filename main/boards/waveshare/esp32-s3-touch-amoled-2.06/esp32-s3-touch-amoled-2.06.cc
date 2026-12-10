@@ -1,9 +1,15 @@
 #include "boards/waveshare/amoled_2_06_touch.h"
-#include "otto_emoji_display.h"
 
 #include "wifi_board.h"
 #include "display/lcd_display.h"
 #include "esp_lcd_sh8601.h"
+#include "otto_emoji_display.h"
+#include "assets/lang_config.h"
+#include <esp_timer.h>
+#include <ctime>
+#include <cstdlib>
+#include <cmath>
+#include <vector>
 
 #include "codecs/box_audio_codec.h"
 #include "application.h"
@@ -23,6 +29,10 @@
 
 #include <esp_lvgl_port.h>
 #include <lvgl.h>
+
+#if __has_include("scarlett_wifi_secrets.h")
+#include "scarlett_wifi_secrets.h"
+#endif
 
 #define TAG "WaveshareEsp32s3TouchAMOLED2inch06"
 
@@ -259,6 +269,23 @@ public:
         ESP_ERROR_CHECK_WITHOUT_ABORT(AddAmoled206Touch(i2c_bus_, GPIO_NUM_9, GPIO_NUM_38));
         InitializeButtons();
         InitializeTools();
+        {
+            Settings audio_settings("audio", true);
+            if (audio_settings.GetInt("output_volume", -1) < 0) {
+                audio_settings.SetInt("output_volume", 80);
+            }
+        }
+        #if defined(SCARLETT_WIFI_SSID) && defined(SCARLETT_WIFI_PASSWORD)
+        {
+            Settings wifi_settings("wifi", true);
+            if (wifi_settings.GetString("ssid", "").empty()) {
+                wifi_settings.SetString("ssid", SCARLETT_WIFI_SSID);
+                wifi_settings.SetString("password", SCARLETT_WIFI_PASSWORD);
+            }
+        }
+        #endif
+        InitializeAlarmTools();
+        InitializeMatrixStandby();
     }
 
     virtual AudioCodec* GetAudioCodec() override {
