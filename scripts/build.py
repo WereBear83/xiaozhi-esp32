@@ -349,13 +349,14 @@ def _wake_word_sdkconfig_options(
         "CONFIG_USE_CUSTOM_WAKE_WORD=n",
     ]
     
-    if normalized == "scarlett":
+    if normalized in {"scarlett", "aurora"}:
+        display = normalized.capitalize()
         options.extend([
             "CONFIG_SPIRAM=y",
             "CONFIG_SPIRAM_MODE_OCT=y",
             "CONFIG_USE_CUSTOM_WAKE_WORD=y",
-            'CONFIG_CUSTOM_WAKE_WORD="scarlett"',
-            'CONFIG_CUSTOM_WAKE_WORD_DISPLAY="Scarlett"',
+            f'CONFIG_CUSTOM_WAKE_WORD="{normalized}"',
+            f'CONFIG_CUSTOM_WAKE_WORD_DISPLAY="{display}"',
             "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=15",
             "CONFIG_SR_MN_EN_MULTINET7_QUANT=y",
         ])
