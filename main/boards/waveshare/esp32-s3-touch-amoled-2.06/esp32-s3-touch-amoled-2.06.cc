@@ -672,8 +672,10 @@ public:
         InitializeSpi();
         InitializeSH8601Display();
         ESP_ERROR_CHECK_WITHOUT_ABORT(AddAmoled206Touch(i2c_bus_, GPIO_NUM_9, GPIO_NUM_38));
+        ESP_LOGI(TAG, "BOOT 1: after Touch");
         InitializeButtons();
         InitializeTools();
+        ESP_LOGI(TAG, "BOOT 2: after Tools");
         {
             Settings audio_settings("audio", true);
             if (audio_settings.GetInt("output_volume", -1) < 0) {
@@ -691,6 +693,7 @@ public:
         #endif
         InitializeAlarmTools();
         InitializeMatrixStandby();
+        ESP_LOGI(TAG, "BOOT 3: ctor done");
     }
 
     virtual AudioCodec* GetAudioCodec() override {
