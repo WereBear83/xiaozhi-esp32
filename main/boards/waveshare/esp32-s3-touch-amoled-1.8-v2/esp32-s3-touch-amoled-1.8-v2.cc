@@ -213,9 +213,9 @@ private:
     }
 
     void InitializePowerSaveTimer() {
-        power_save_timer_ = new PowerSaveTimer(-1, 10, -1);
+        power_save_timer_ = new PowerSaveTimer(-1, 15, -1);
         power_save_timer_->OnEnterSleepMode([this]() {
-            GetBacklight()->SetBrightness(20);
+            GetBacklight()->SetBrightness(10);
         });
         power_save_timer_->OnExitSleepMode([this]() {
             GetBacklight()->RestoreBrightness();
