@@ -671,7 +671,7 @@ public:
         InitializeAxp2101();
         InitializeSpi();
         InitializeSH8601Display();
-        ESP_ERROR_CHECK_WITHOUT_ABORT(AddAmoled206Touch(i2c_bus_, GPIO_NUM_9, GPIO_NUM_38));
+        //ESP_ERROR_CHECK_WITHOUT_ABORT(AddAmoled206Touch(i2c_bus_, GPIO_NUM_9, GPIO_NUM_38));
         ESP_LOGI(TAG, "BOOT 1: after Touch");
         InitializeButtons();
         InitializeTools();
