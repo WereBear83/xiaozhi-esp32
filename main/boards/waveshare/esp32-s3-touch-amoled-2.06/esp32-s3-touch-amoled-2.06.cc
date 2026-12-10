@@ -108,13 +108,11 @@ public:
                            width, height, offset_x, offset_y, mirror_x, mirror_y, swap_xy) {
     }
 
-    virtual void SetupUI() override {
+     virtual void SetupUI() override {
         OttoEmojiDisplay::SetupUI();
 
         DisplayLockGuard lock(this);
-        lv_obj_set_style_pad_left(status_bar_, LV_HOR_RES * 0.1, 0);
-        lv_obj_set_style_pad_right(status_bar_, LV_HOR_RES * 0.1, 0);
-        //lv_display_add_event_cb(display_, rounder_event_cb, LV_EVENT_INVALIDATE_AREA, NULL);
+        lv_display_add_event_cb(display_, rounder_event_cb, LV_EVENT_INVALIDATE_AREA, NULL);
     }
 };
 
