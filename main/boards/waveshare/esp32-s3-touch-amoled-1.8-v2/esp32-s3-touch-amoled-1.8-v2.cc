@@ -451,16 +451,11 @@ private:
 
     void AnnounceBatteryEvent(const std::string& display_text, const std::string& event_text) {
         Application::GetInstance().Schedule([this, display_text, event_text]() {
+            pending_battery_msg_ = event_text;
             if (auto* disp = GetDisplay()) {
-                disp->ShowNotification(display_text.c_str(), 5000);
+                disp->SetChatMessage("system", display_text.c_str());
             }
-            auto& app = Application::GetInstance();
-            if (app.GetDeviceState() == kDeviceStateIdle) {
-                pending_battery_msg_ = event_text;
-                battery_auto_idle_ = true;
-                battery_saw_speaking_ = false;
-                app.WakeWordInvoke("scarlett");
-            }
+            Application::GetInstance().PlaySound(Lang::Sounds::OGG_EXCLAMATION);
         });
     }
 
@@ -667,14 +662,19 @@ private:
                 return true;
             }
         );
-        mcp.AddTool(
+         mcp.AddTool(
             "self.battery.event",
-            "Gibt das letzte Akku-Ereignis zurueck (laden, abgesteckt, 10%, 5%, 100%).",
+            "Gibt den aktuellen Akkustand in Prozent und den Ladezustand zurueck (auf Nachfrage nach Akku oder Batterie aufrufen).",
             PropertyList(),
             [this](const PropertyList&) -> ReturnValue {
-                std::string msg = pending_battery_msg_;
-                pending_battery_msg_.clear();
-                return msg.empty() ? std::string("none") : msg;
+                if (!pmic_) {
+                    return std::string("unbekannt");
+                }
+                int level = pmic_->GetBatteryLevel();
+                bool charging = pmic_->IsCharging();
+                bool discharging = pmic_->IsDischarging();
+                std::string state = !discharging ? (charging ? "laedt" : "am Kabel") : "Akkubetrieb";
+                return std::to_string(level) + " Prozent (" + state + ")";
             }
         );
     }
