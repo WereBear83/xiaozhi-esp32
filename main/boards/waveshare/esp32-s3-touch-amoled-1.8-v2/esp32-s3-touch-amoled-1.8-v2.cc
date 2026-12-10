@@ -213,13 +213,11 @@ private:
     }
 
     void InitializePowerSaveTimer() {
-        power_save_timer_ = new PowerSaveTimer(-1, 30, -1);
+        power_save_timer_ = new PowerSaveTimer(-1, 10, -1);
         power_save_timer_->OnEnterSleepMode([this]() {
-            GetDisplay()->SetPowerSaveMode(true);
             GetBacklight()->SetBrightness(20);
         });
         power_save_timer_->OnExitSleepMode([this]() {
-            GetDisplay()->SetPowerSaveMode(false);
             GetBacklight()->RestoreBrightness();
         });
         power_save_timer_->OnShutdownRequest([this]() {
@@ -436,7 +434,14 @@ private:
             if (auto* disp = GetDisplay()) {
                 disp->SetChatMessage("system", display_text.c_str());
             }
-            Application::GetInstance().PlaySound(Lang::Sounds::OGG_EXCLAMATION);
+            PlayAlertBeep(1, true);
+            if (lvgl_port_lock(100)) {
+                lv_timer_t* redraw = lv_timer_create([](lv_timer_t*) {
+                    lv_obj_invalidate(lv_screen_active());
+                }, 600, nullptr);
+                lv_timer_set_repeat_count(redraw, 1);
+                lvgl_port_unlock();
+            }
         });
     }
 
@@ -494,7 +499,7 @@ private:
         }
     }
 
-    void PlayAlertBeep() {
+    void PlayAlertBeep(int count = 4, bool restore_volume = false) {
         if (power_save_timer_) {
             power_save_timer_->WakeUp();
         }
@@ -504,9 +509,10 @@ private:
         auto* codec = GetAudioCodec();
         if (!codec) return;
 
+        int prev_vol = codec->output_volume();
         bool was_enabled = codec->output_enabled();
         codec->EnableOutput(true);
-        if (codec->output_volume() != 95) {
+        if (!restore_volume && prev_vol != 95) {
             codec->SetOutputVolume(95);
         }
         if (!was_enabled) {
@@ -517,7 +523,7 @@ private:
         const int ch = codec->output_channels();
         auto play_casio = [&](int ms) {
             const int frames = (sr * ms) / 1000;
-            const int fade = sr / 400;  // ~2,5 ms gegen Knacken
+            const int fade = sr / 400;
             std::vector<int16_t> pcm(frames * ch);
             for (int i = 0; i < frames; ++i) {
                 float env = 1.0f;
@@ -538,11 +544,15 @@ private:
             codec->OutputData(pcm);
         };
 
-        for (int k = 0; k < 4; ++k) {
-            play_casio(k == 3 ? 80 : 65);
-            if (k < 3) {
+        for (int k = 0; k < count; ++k) {
+            play_casio(k + 1 == count && count == 4 ? 80 : 65);
+            if (k + 1 < count) {
                 vTaskDelay(pdMS_TO_TICKS(65));
             }
+        }
+
+        if (restore_volume && codec->output_volume() != prev_vol) {
+            codec->SetOutputVolume(prev_vol);
         }
     }
 
