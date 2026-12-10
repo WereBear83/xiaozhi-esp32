@@ -1,7 +1,6 @@
 name: Build S3 AMOLED 1.8v2 (Scarlett)
 
 on:
-    branches: [ main ]
   workflow_dispatch:
     inputs:
       include_wifi:
