@@ -357,9 +357,6 @@ private:
     bool warned_10_ = false;
     bool warned_5_ = false;
     bool announced_full_ = false;
-    std::string pending_battery_msg_;
-    bool battery_auto_idle_ = false;
-    bool battery_saw_speaking_ = false;
 
     void InitializeMatrixStandby() {
         if (!lvgl_port_lock(100)) return;
@@ -393,23 +390,8 @@ private:
         matrix_timer_ = lv_timer_create([](lv_timer_t* t) {
             auto* self = static_cast<WaveshareEsp32s3TouchAMOLED1inch8*>(lv_timer_get_user_data(t));
             if (!self || !self->matrix_overlay_) return;
-
-            auto& app = Application::GetInstance();
-            auto state = app.GetDeviceState();
-            if (self->battery_auto_idle_) {
-                if (state == kDeviceStateSpeaking) {
-                    self->battery_saw_speaking_ = true;
-                } else if (state == kDeviceStateIdle) {
-                    self->battery_auto_idle_ = false;
-                    self->battery_saw_speaking_ = false;
-                } else if (self->battery_saw_speaking_ && state == kDeviceStateListening) {
-                    self->battery_auto_idle_ = false;
-                    self->battery_saw_speaking_ = false;
-                    app.ToggleChatState();
-                }
-            }
-
-             bool eligible = (Application::GetInstance().GetDeviceState() == kDeviceStateIdle)
+            
+            bool eligible = (Application::GetInstance().GetDeviceState() == kDeviceStateIdle)
                             && !self->alarm_ringing_
                             && self->prev_on_power_;
             if (!eligible) {
@@ -449,9 +431,8 @@ private:
         lvgl_port_unlock();
     }
 
-    void AnnounceBatteryEvent(const std::string& display_text, const std::string& event_text) {
-        Application::GetInstance().Schedule([this, display_text, event_text]() {
-            pending_battery_msg_ = event_text;
+    void AnnounceBatteryEvent(const std::string& display_text, const std::string&) {
+        Application::GetInstance().Schedule([this, display_text]() {
             if (auto* disp = GetDisplay()) {
                 disp->SetChatMessage("system", display_text.c_str());
             }
