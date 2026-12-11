@@ -10,7 +10,7 @@
 #include <freertos/task.h>
 
 inline esp_err_t AddAmoled206Touch(i2c_master_bus_handle_t bus, gpio_num_t reset,
-                                   gpio_num_t interrupt) {
+                                   gpio_num_t interrupt, lv_indev_t** out_indev = nullptr) {
     constexpr char tag[] = "AMOLED-2.06";
     auto* display = lv_display_get_default();
     ESP_RETURN_ON_FALSE(display, ESP_ERR_INVALID_STATE, tag, "Display is not initialized");
@@ -61,10 +61,14 @@ inline esp_err_t AddAmoled206Touch(i2c_master_bus_handle_t bus, gpio_num_t reset
             return err;
         }
         const lvgl_port_touch_cfg_t input_cfg = {.disp = display, .handle = touch};
-        if (lvgl_port_add_touch(&input_cfg) == nullptr) {
+        lv_indev_t* indev = lvgl_port_add_touch(&input_cfg);
+        if (indev == nullptr) {
             esp_lcd_touch_del(touch);
             esp_lcd_panel_io_del(io);
             return ESP_FAIL;
+        }
+        if (out_indev) {
+            *out_indev = indev;
         }
         return ESP_OK;
     }
