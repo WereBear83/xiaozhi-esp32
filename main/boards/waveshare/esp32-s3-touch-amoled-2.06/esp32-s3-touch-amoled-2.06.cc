@@ -93,7 +93,7 @@ static void rounder_event_cb(lv_event_t* e) {
     area->y2 |= 1;
 }
 // 在waveshare_amoled_2_06类之前添加新的显示类
-class CustomLcdDisplay : public SpiLcdDisplay {
+class CustomLcdDisplay : public OttoEmojiDisplay {
 public:
     CustomLcdDisplay(esp_lcd_panel_io_handle_t io_handle,
                      esp_lcd_panel_handle_t panel_handle,
@@ -104,12 +104,12 @@ public:
                      bool mirror_x,
                      bool mirror_y,
                      bool swap_xy)
-        : SpiLcdDisplay(io_handle, panel_handle,
-                        width, height, offset_x, offset_y, mirror_x, mirror_y, swap_xy) {
+        : OttoEmojiDisplay(io_handle, panel_handle,
+                           width, height, offset_x, offset_y, mirror_x, mirror_y, swap_xy) {
     }
 
     virtual void SetupUI() override {
-        SpiLcdDisplay::SetupUI();
+        OttoEmojiDisplay::SetupUI();
 
         DisplayLockGuard lock(this);
         lv_display_add_event_cb(display_, rounder_event_cb, LV_EVENT_INVALIDATE_AREA, NULL);
