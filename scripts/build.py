@@ -351,13 +351,14 @@ def _wake_word_sdkconfig_options(
     
     if normalized in {"scarlett", "aurora"}:
         display = normalized.capitalize()
+        threshold = "35" if normalized == "aurora" else "15"
         options.extend([
             "CONFIG_SPIRAM=y",
             "CONFIG_SPIRAM_MODE_OCT=y",
             "CONFIG_USE_CUSTOM_WAKE_WORD=y",
             f'CONFIG_CUSTOM_WAKE_WORD="{normalized}"',
             f'CONFIG_CUSTOM_WAKE_WORD_DISPLAY="{display}"',
-            "CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=15",
+            f"CONFIG_CUSTOM_WAKE_WORD_THRESHOLD={threshold}",
             "CONFIG_SR_MN_EN_MULTINET7_QUANT=y",
         ])
         return normalized, options, [
