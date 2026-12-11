@@ -351,7 +351,7 @@ def _wake_word_sdkconfig_options(
     
     if normalized in {"scarlett", "aurora"}:
         display = normalized.capitalize()
-        threshold = "24" if normalized == "aurora" else "15"
+        threshold = "20" if normalized == "aurora" else "15"
         options.extend([
             "CONFIG_SPIRAM=y",
             "CONFIG_SPIRAM_MODE_OCT=y",
