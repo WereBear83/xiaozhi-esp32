@@ -674,7 +674,27 @@ public:
         InitializeAxp2101();
         InitializeSpi();
         InitializeSH8601Display();
-        ESP_ERROR_CHECK_WITHOUT_ABORT(AddAmoled206Touch(i2c_bus_, GPIO_NUM_9, GPIO_NUM_38));
+        lv_indev_t* touch_indev = nullptr;
+        ESP_ERROR_CHECK_WITHOUT_ABORT(AddAmoled206Touch(i2c_bus_, GPIO_NUM_9, GPIO_NUM_38, &touch_indev));
+        if (touch_indev != nullptr) {
+            lvgl_port_lock(0);
+            lv_indev_set_user_data(touch_indev, this);
+            lv_indev_add_event_cb(touch_indev, [](lv_event_t* e) {
+                if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
+                    auto* indev = static_cast<lv_indev_t*>(lv_event_get_target(e));
+                    auto* self = static_cast<WaveshareEsp32s3TouchAMOLED2inch06*>(lv_indev_get_user_data(indev));
+                    if (self && self->power_save_timer_) {
+                        self->power_save_timer_->WakeUp();
+                    }
+                    if (self && self->alarm_ringing_) {
+                        self->StopRinging();
+                        return;
+                    }
+                    Application::GetInstance().ToggleChatState();
+                }
+            }, LV_EVENT_CLICKED, nullptr);
+            lvgl_port_unlock();
+        }
         InitializeButtons();
         InitializeTools();
         {
