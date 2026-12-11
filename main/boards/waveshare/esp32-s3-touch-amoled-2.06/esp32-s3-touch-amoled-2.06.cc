@@ -112,6 +112,8 @@ public:
         SpiLcdDisplay::SetupUI();
 
         DisplayLockGuard lock(this);
+        lv_obj_set_style_pad_left(status_bar_, 40, 0);
+        lv_obj_set_style_pad_right(status_bar_, 40, 0);
         lv_display_add_event_cb(display_, rounder_event_cb, LV_EVENT_INVALIDATE_AREA, NULL);
     }
 };
