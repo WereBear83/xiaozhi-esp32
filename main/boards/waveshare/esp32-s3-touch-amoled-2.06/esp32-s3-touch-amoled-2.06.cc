@@ -390,7 +390,7 @@ private:
                 });
             };
             args.arg = this;
-            args.name = "scarlett_timer";
+            args.name = "aurora_timer";
             ESP_ERROR_CHECK(esp_timer_create(&args, &timer_handle_));
         }
         if (!alarm_handle_) {
@@ -402,7 +402,7 @@ private:
                 });
             };
             args.arg = this;
-            args.name = "scarlett_alarm";
+            args.name = "aurora_alarm";
             ESP_ERROR_CHECK(esp_timer_create(&args, &alarm_handle_));
         }
         if (!ring_timer_) {
@@ -415,7 +415,7 @@ private:
                 });
             };
             args.arg = this;
-            args.name = "scarlett_ring";
+            args.name = "aurora_ring";
             ESP_ERROR_CHECK(esp_timer_create(&args, &ring_timer_));
         }
     }
