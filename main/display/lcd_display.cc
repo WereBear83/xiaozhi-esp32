@@ -448,8 +448,9 @@ void LcdDisplay::SetupUI() {
     lv_obj_set_style_pad_all(top_bar_, 0, 0);
     lv_obj_set_style_pad_top(top_bar_, lvgl_theme->spacing(2), 0);
     lv_obj_set_style_pad_bottom(top_bar_, lvgl_theme->spacing(2), 0);
-    lv_obj_set_style_pad_left(top_bar_, lvgl_theme->spacing(13), 0);
-    lv_obj_set_style_pad_right(top_bar_, lvgl_theme->spacing(13), 0);
+    int top_pad = (width_ >= 400) ? 28 : lvgl_theme->spacing(13);
+    lv_obj_set_style_pad_left(top_bar_, top_pad, 0);
+    lv_obj_set_style_pad_right(top_bar_, top_pad, 0);
     lv_obj_set_flex_flow(top_bar_, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(top_bar_, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
