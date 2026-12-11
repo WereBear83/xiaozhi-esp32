@@ -741,17 +741,55 @@ public:
         return backlight_;
     }
 
-    virtual bool GetBatteryLevel(int &level, bool &charging, bool &discharging) override {
+    virtual bool GetBatteryLevel(int &level, bool& charging, bool& discharging) override {
         static bool last_discharging = false;
         charging = pmic_->IsCharging();
         discharging = pmic_->IsDischarging();
-        if (discharging != last_discharging)
-        {
+        if (discharging != last_discharging) {
             power_save_timer_->SetEnabled(discharging);
             last_discharging = discharging;
         }
 
         level = pmic_->GetBatteryLevel();
+
+        bool on_power = !discharging;
+        if (!battery_init_) {
+            battery_init_ = true;
+            prev_on_power_ = on_power;
+            warned_10_ = (level <= 10);
+            warned_5_ = (level <= 5);
+            announced_full_ = (on_power && level >= 100);
+        } else {
+            if (on_power && !prev_on_power_) {
+                AnnounceBatteryEvent("Akku wird geladen", "Akku wird geladen");
+            } else if (!on_power && prev_on_power_) {
+                AnnounceBatteryEvent("Akku: " + std::to_string(level) + "%",
+                    "Ladegeraet entfernt, noch " + std::to_string(level) + " Prozent Akku");
+            }
+            prev_on_power_ = on_power;
+
+            if (on_power) {
+                if (level > 12) warned_10_ = false;
+                if (level > 7) warned_5_ = false;
+                if (level >= 100 && !announced_full_) {
+                    announced_full_ = true;
+                    AnnounceBatteryEvent("Akku 100%", "Akku voll geladen (100 Prozent)");
+                } else if (level <= 95) {
+                    announced_full_ = false;
+                }
+            } else {
+                announced_full_ = false;
+                if (level <= 5 && !warned_5_) {
+                    warned_5_ = true;
+                    warned_10_ = true;
+                    AnnounceBatteryEvent("Akku 5%", "Akku bei 5 Prozent");
+                } else if (level <= 10 && !warned_10_) {
+                    warned_10_ = true;
+                    AnnounceBatteryEvent("Akku 10%", "Akku bei 10 Prozent");
+                }
+            }
+        }
+
         return true;
     }
 
